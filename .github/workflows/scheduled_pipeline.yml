@@ -44,14 +44,14 @@ jobs:
           pip install -e ".[dev,analytics]"
 
       # Prepared AWS OIDC Authentication Step (Inactive - Awaiting Administrator Role Deployment)
-      # Condition ensures this step is skipped unless secrets.AWS_ROLE_ARN is configured AND dry_run is explicitly false
-      - name: Configure AWS Credentials via OIDC (Standby / Inactive)
-        if: ${{ secrets.AWS_ROLE_ARN != '' && github.event.inputs.dry_run == 'false' }}
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
-          audience: sts.amazonaws.com
+      # To activate after Stage 4.2 role deployment: uncomment this block and add repository secrets
+      # - name: Configure AWS Credentials via OIDC
+      #   if: ${{ github.event.inputs.dry_run == 'false' }}
+      #   uses: aws-actions/configure-aws-credentials@v4
+      #   with:
+      #     role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+      #     aws-region: us-east-1
+      #     audience: sts.amazonaws.com
 
       - name: Run Pipeline Orchestrator (Dry-Run or Live)
         run: |
