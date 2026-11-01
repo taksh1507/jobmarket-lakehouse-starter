@@ -282,3 +282,4 @@ Before deploying the OIDC role in Stage 4.3, the following steps are required:
 2. **Provider Confirmation:** Confirmation whether `token.actions.githubusercontent.com` already exists in the AWS account.
 3. **Execution Credential:** Confirmation whether deployment will be executed via Admin AWS credentials or if `jobmarket-dev` will be granted scoped IAM rights.
 4. **GitHub Secret Registration (Post-Deploy):** Add `AWS_ROLE_ARN = arn:aws:iam::163362******:role/jobmarket-github-actions-pipeline-role` to GitHub repository secrets.
+

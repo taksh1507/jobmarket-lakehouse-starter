@@ -17,6 +17,11 @@ on:
         type: string
         default: ""
 
+# Safe concurrency control: Prevent parallel overlapping runs from executing simultaneously
+concurrency:
+  group: jobmarket-lakehouse-pipeline
+  cancel-in-progress: false
+
 jobs:
   orchestrate-pipeline:
     name: Execute Daily Orchestrated Ingestion & Refresh
@@ -37,6 +42,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev,analytics]"
+
+      # Prepared AWS OIDC Authentication Step (Inactive - Awaiting Administrator Role Deployment)
+      # Condition ensures this step is skipped unless secrets.AWS_ROLE_ARN is configured AND dry_run is explicitly false
+      - name: Configure AWS Credentials via OIDC (Standby / Inactive)
+        if: ${{ secrets.AWS_ROLE_ARN != '' && github.event.inputs.dry_run == 'false' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ secrets.AWS_REGION || 'us-east-1' }}
+          audience: sts.amazonaws.com
 
       - name: Run Pipeline Orchestrator (Dry-Run or Live)
         run: |
