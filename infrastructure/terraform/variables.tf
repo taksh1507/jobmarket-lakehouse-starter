@@ -34,5 +34,30 @@ variable "manage_athena_workgroup" {
   default     = false
 }
 
+variable "enable_github_oidc" {
+  description = "Whether to provision GitHub Actions OIDC provider, IAM role, and policy"
+  type        = bool
+  default     = false
+}
+
+variable "create_oidc_provider" {
+  description = "Whether to create the aws_iam_openid_connect_provider (set false if token.actions.githubusercontent.com already exists in AWS account)"
+  type        = bool
+  default     = true
+}
+
+variable "github_repo" {
+  description = "GitHub repository path in <owner>/<repo> format for OIDC trust scoping"
+  type        = string
+  default     = "taksh1507/jobmarket-lakehouse-starter"
+}
+
+variable "github_branch" {
+  description = "Target GitHub branch allowed to assume the IAM pipeline role"
+  type        = string
+  default     = "main"
+}
+
+
 
 

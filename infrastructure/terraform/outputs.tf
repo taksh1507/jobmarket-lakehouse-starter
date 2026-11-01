@@ -34,4 +34,10 @@ output "glue_execution_role_arn" {
   value       = var.enable_glue_spark_role ? aws_iam_role.glue_job_role[0].arn : null
 }
 
+output "github_actions_pipeline_role_arn" {
+  description = "The IAM role ARN for GitHub Actions automated pipeline (if enabled)"
+  value       = var.enable_github_oidc ? aws_iam_role.github_actions_pipeline[0].arn : null
+}
+
+
 
