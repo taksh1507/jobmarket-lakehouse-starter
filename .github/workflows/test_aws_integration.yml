@@ -1,0 +1,56 @@
+name: Test AWS Integration (Read-Only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  verify-aws-integration:
+    name: Verify AWS Cloud Integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Test 1 - Verify AWS STS Identity
+        run: |
+          echo "=== 1. AWS STS Identity ==="
+          aws sts get-caller-identity
+
+      - name: Test 2 - Verify S3 Read/List Access
+        run: |
+          echo "=== 2. S3 Bucket Root Listing ==="
+          aws s3 ls s3://jobmarket-lakehouse-dev-3ef1081d/
+          echo "=== S3 Silver Prefix ==="
+          aws s3 ls s3://jobmarket-lakehouse-dev-3ef1081d/silver/
+          echo "=== S3 Gold Prefix ==="
+          aws s3 ls s3://jobmarket-lakehouse-dev-3ef1081d/gold/
+
+      - name: Test 3 - Verify Glue Database Access
+        run: |
+          echo "=== 3. Glue Database jobmarket_lakehouse ==="
+          aws glue get-database --name jobmarket_lakehouse
+
+      - name: Test 4 - Verify Glue Table Metadata Access
+        run: |
+          echo "=== 4. Glue Silver Iceberg Table Metadata ==="
+          aws glue get-table --database-name jobmarket_lakehouse --name silver_job_postings --query "Table.{Name:Name,TableType:TableType,Location:StorageDescriptor.Location,Parameters:Parameters}" --output json
+          echo "=== Glue Gold Parquet Table Metadata ==="
+          aws glue get-table --database-name jobmarket_lakehouse --name gold_salary_benchmarks --query "Table.{Name:Name,TableType:TableType,Location:StorageDescriptor.Location,Parameters:Parameters}" --output json
+
+      - name: Test 5 - Verify Athena Workgroup Read Access
+        run: |
+          echo "=== 5. Athena Analytics Workgroup ==="
+          aws athena get-work-group --work-group jobmarket_analytics
