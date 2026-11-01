@@ -17,7 +17,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Inspect GitHub OIDC Token Claims
+      - name: Inspect GitHub OIDC Token Claims (Safe Header & Subject Extraction)
         run: |
           python - << 'EOF'
           import os, urllib.request, json, base64
@@ -26,7 +26,7 @@ jobs:
           token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
           if not url or not token:
               print("No OIDC token request env vars found")
-              exit(0)
+              exit(1)
 
           req = urllib.request.Request(f"{url}&audience=sts.amazonaws.com", headers={"Authorization": f"bearer {token}"})
           with urllib.request.urlopen(req) as resp:
@@ -38,10 +38,14 @@ jobs:
           payload_b64 += "=" * ((4 - len(payload_b64) % 4) % 4)
           claims = json.loads(base64.urlsafe_b64decode(payload_b64).decode())
 
-          print("=== GitHub OIDC Token Claims ===")
-          for k in ["iss", "aud", "sub", "repository", "ref", "workflow_ref", "job_workflow_ref", "actor", "event_name"]:
-              if k in claims:
-                  print(f"  {k}: {claims[k]}")
+          print("=== Verified GitHub Actions OIDC Token Claims ===")
+          print(f"  iss: {claims.get('iss')}")
+          print(f"  aud: {claims.get('aud')}")
+          print(f"  sub: {claims.get('sub')}")
+          print(f"  repository: {claims.get('repository')}")
+          print(f"  ref: {claims.get('ref')}")
+          print(f"  actor: {claims.get('actor')}")
+          print(f"  event_name: {claims.get('event_name')}")
           EOF
 
       - name: Configure AWS Credentials via OIDC

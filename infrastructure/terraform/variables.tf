@@ -58,6 +58,12 @@ variable "github_branch" {
   default     = "main"
 }
 
+variable "github_oidc_sub" {
+  description = "Exact GitHub OIDC subject string for token.actions.githubusercontent.com:sub"
+  type        = string
+  default     = "repo:taksh1507@177757336/jobmarket-lakehouse-starter@1442127477:ref:refs/heads/main"
+}
+
 
 
 
