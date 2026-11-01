@@ -17,6 +17,33 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Inspect GitHub OIDC Token Claims
+        run: |
+          python - << 'EOF'
+          import os, urllib.request, json, base64
+
+          url = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL")
+          token = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+          if not url or not token:
+              print("No OIDC token request env vars found")
+              exit(0)
+
+          req = urllib.request.Request(f"{url}&audience=sts.amazonaws.com", headers={"Authorization": f"bearer {token}"})
+          with urllib.request.urlopen(req) as resp:
+              data = json.loads(resp.read().decode())
+              raw_jwt = data["value"]
+
+          parts = raw_jwt.split(".")
+          payload_b64 = parts[1]
+          payload_b64 += "=" * ((4 - len(payload_b64) % 4) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload_b64).decode())
+
+          print("=== GitHub OIDC Token Claims ===")
+          for k in ["iss", "aud", "sub", "repository", "ref", "workflow_ref", "job_workflow_ref", "actor", "event_name"]:
+              if k in claims:
+                  print(f"  {k}: {claims[k]}")
+          EOF
+
       - name: Configure AWS Credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
