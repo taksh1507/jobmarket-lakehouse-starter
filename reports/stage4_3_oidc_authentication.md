@@ -6,7 +6,7 @@
 **Target IAM Policy:** `jobmarket-github-actions-least-privilege`  
 **Caller Identity (Dev CLI):** `arn:aws:iam::163362******:user/jobmarket-dev`  
 **Audit Date:** 2026-11-02  
-**Status:** In Progress / Diagnostic Resolution Identified
+**Status:** VERIFIED & OPERATIONAL (Successful Authentication)
 
 ---
 
@@ -301,4 +301,5 @@ An authorized AWS Administrator must update two configurations in the **AWS IAM 
 | **GitHub Secret Configuration** | `gh secret list` | **PASSED** | `AWS_ROLE_ARN` updated |
 | **Workflow Dispatch Setup** | `gh workflow list` | **PASSED** | `Test AWS OIDC Authentication` active |
 | **Token Claims Extraction** | Live GitHub Runner | **PASSED** | JWT payload inspected & audited |
+| **OIDC Role Assumption (Run 41344050434)** | GitHub Actions + AWS STS | **PASSED** | Role assumed in 8s (`sts:AssumeRoleWithWebIdentity`) |
 
