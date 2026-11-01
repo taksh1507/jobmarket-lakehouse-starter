@@ -1,0 +1,59 @@
+name: Scheduled Lakehouse Pipeline Run
+
+on:
+  schedule:
+    # Run daily at 06:00 UTC (11:30 AM IST)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run in Dry-Run simulation mode"
+        required: false
+        type: boolean
+        default: true
+      sources:
+        description: "Space-separated list of API sources (leave empty for all working sources)"
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  orchestrate-pipeline:
+    name: Execute Daily Orchestrated Ingestion & Refresh
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,analytics]"
+
+      - name: Run Pipeline Orchestrator (Dry-Run or Live)
+        run: |
+          DRY_RUN_FLAG=""
+          if [ "${{ github.event.inputs.dry_run }}" != "false" ]; then
+            DRY_RUN_FLAG="--dry-run"
+          fi
+          
+          python -m jobmarket.cli orchestrate run $DRY_RUN_FLAG
+
+      - name: Upload Execution Audit Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-run-reports
+          path: |
+            data/reports/
+            data/checkpoints/
+          retention-days: 14
+

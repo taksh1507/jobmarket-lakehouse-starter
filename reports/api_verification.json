@@ -1,0 +1,200 @@
+[
+  {
+    "source": "greenhouse",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 19,
+    "endpoint_url": "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs?content=true",
+    "checked_at": "2026-11-01T10:38:40.208054+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 19 jobs",
+    "board_slug": "greenhouse"
+  },
+  {
+    "source": "lever",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 10,
+    "endpoint_url": "https://api.lever.co/v0/postings/leverdemo?mode=json",
+    "checked_at": "2026-11-01T10:38:41.703585+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 10 jobs",
+    "board_slug": "leverdemo"
+  },
+  {
+    "source": "ashby",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 74,
+    "endpoint_url": "https://api.ashbyhq.com/posting-api/job-board/Ashby",
+    "checked_at": "2026-11-01T10:38:40.381904+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 74 jobs",
+    "board_slug": "Ashby"
+  },
+  {
+    "source": "smartrecruiters",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 2,
+    "endpoint_url": "https://api.smartrecruiters.com/v1/companies/SmartRecruiters/postings?limit=10",
+    "checked_at": "2026-11-01T10:38:40.464044+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 2 jobs",
+    "board_slug": "SmartRecruiters"
+  },
+  {
+    "source": "workable",
+    "status": "CONFIG_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://{board}.workable.com/spi/v3/jobs",
+    "checked_at": "2026-11-01T10:38:39.471460+00:00",
+    "error_message": null,
+    "notes": "Workable requires a company subdomain (set WORKABLE_COMPANY or in boards.json)",
+    "board_slug": null
+  },
+  {
+    "source": "recruitee",
+    "status": "CONFIG_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://{board}.recruitee.com/api/offers/",
+    "checked_at": "2026-11-01T10:38:39.514143+00:00",
+    "error_message": null,
+    "notes": "Recruitee requires a company subdomain slug (set RECRUITEE_COMPANY or in boards.json)",
+    "board_slug": null
+  },
+  {
+    "source": "personio",
+    "status": "EMPTY",
+    "http_status": 200,
+    "job_count": 0,
+    "endpoint_url": "https://personio.jobs.personio.de/xml",
+    "checked_at": "2026-11-01T10:38:40.225269+00:00",
+    "error_message": null,
+    "notes": "Endpoint reachable and responded HTTP 200, but returned 0 active job postings",
+    "board_slug": "personio"
+  },
+  {
+    "source": "workday",
+    "status": "CONFIG_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://{tenant}.wd{instance}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs",
+    "checked_at": "2026-11-01T10:38:40.420297+00:00",
+    "error_message": null,
+    "notes": "Workday requires enterprise tenant and career site ID (set WORKDAY_TENANT and WORKDAY_SITE)",
+    "board_slug": null
+  },
+  {
+    "source": "breezy",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 1,
+    "endpoint_url": "https://breezy-hr.breezy.hr/json",
+    "checked_at": "2026-11-01T10:38:40.836732+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 1 jobs",
+    "board_slug": "breezy-hr"
+  },
+  {
+    "source": "teamtailor",
+    "status": "AUTH_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://api.teamtailor.com/v1/jobs",
+    "checked_at": "2026-11-01T10:38:40.567163+00:00",
+    "error_message": null,
+    "notes": "Teamtailor requires an API token (set TEAMTAILOR_API_KEY in environment)",
+    "board_slug": null
+  },
+  {
+    "source": "rippling",
+    "status": "CONFIG_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://ats.rippling.com/api/public/jobs/{board}",
+    "checked_at": "2026-11-01T10:38:40.630822+00:00",
+    "error_message": null,
+    "notes": "Rippling requires a company slug (set RIPPLING_COMPANY or in boards.json)",
+    "board_slug": null
+  },
+  {
+    "source": "bamboohr",
+    "status": "CONFIG_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://api.bamboohr.com/api/gateway.php/{board}/v1/applicant_tracking/jobs",
+    "checked_at": "2026-11-01T10:38:40.679877+00:00",
+    "error_message": null,
+    "notes": "BambooHR requires company subdomain (set BAMBOOHR_COMPANY or in boards.json)",
+    "board_slug": null
+  },
+  {
+    "source": "adzuna",
+    "status": "AUTH_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://api.adzuna.com/v1/api/jobs/us/search/1",
+    "checked_at": "2026-11-01T10:38:40.733206+00:00",
+    "error_message": null,
+    "notes": "Adzuna requires developer credentials (set ADZUNA_APP_ID and ADZUNA_APP_KEY in environment)",
+    "board_slug": null
+  },
+  {
+    "source": "jooble",
+    "status": "AUTH_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://jooble.org/api/{api_key}",
+    "checked_at": "2026-11-01T10:38:40.780631+00:00",
+    "error_message": null,
+    "notes": "Jooble requires an API key in URL path (set JOOBLE_API_KEY in environment)",
+    "board_slug": null
+  },
+  {
+    "source": "himalayas",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 19,
+    "endpoint_url": "https://himalayas.app/jobs/api/search?limit=10",
+    "checked_at": "2026-11-01T10:38:41.237538+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 19 jobs",
+    "board_slug": null
+  },
+  {
+    "source": "remotive",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 12,
+    "endpoint_url": "https://remotive.com/api/remote-jobs?limit=10",
+    "checked_at": "2026-11-01T10:38:41.295078+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 12 jobs",
+    "board_slug": null
+  },
+  {
+    "source": "arbeitnow",
+    "status": "WORKING",
+    "http_status": 200,
+    "job_count": 300,
+    "endpoint_url": "https://www.arbeitnow.com/api/job-board-api",
+    "checked_at": "2026-11-01T10:38:41.561020+00:00",
+    "error_message": null,
+    "notes": "Successfully ingested 300 jobs",
+    "board_slug": null
+  },
+  {
+    "source": "usajobs",
+    "status": "AUTH_REQUIRED",
+    "http_status": null,
+    "job_count": null,
+    "endpoint_url": "https://data.usajobs.gov/api/search?Keyword=Software&ResultsPerPage=10",
+    "checked_at": "2026-11-01T10:38:41.337018+00:00",
+    "error_message": null,
+    "notes": "USAJOBS requires developer key and email user-agent (set USAJOBS_API_KEY and USAJOBS_EMAIL)",
+    "board_slug": null
+  }
+]

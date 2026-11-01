@@ -1,0 +1,39 @@
+name: Athena SQL Analytics Validation
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "infrastructure/sql/**"
+      - "scripts/test_athena_queries.py"
+      - "src/jobmarket/spark/**"
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "infrastructure/sql/**"
+      - "scripts/test_athena_queries.py"
+      - "src/jobmarket/spark/**"
+
+jobs:
+  validate-queries:
+    name: Validate 16 Athena SQL Queries (DuckDB Engine)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install duckdb pyarrow
+
+      - name: Execute SQL Query Suite
+        run: |
+          python scripts/test_athena_queries.py
+

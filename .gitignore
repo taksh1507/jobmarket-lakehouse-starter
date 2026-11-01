@@ -1,0 +1,76 @@
+# ==============================================================================
+# JobMarket Lakehouse — Git Ignore Configuration
+# ==============================================================================
+
+# 1. Environment & Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.yaml
+boards.json
+!boards.example.json
+
+# 2. Cloud & AWS Local Configurations
+.aws/
+aws/credentials
+aws/config
+
+# 3. Terraform Runtime, State & Plan Files
+.terraform/
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+infrastructure/terraform/*.tfplan
+infrastructure/terraform/tfplan
+
+# 4. Virtual Environments & Packages
+.venv/
+.venv_spark/
+venv/
+ENV/
+env/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# 5. Python Cache & Temporary Files
+__pycache__/
+**/*__pycache__*
+*.py[cod]
+*$py.class
+*.swp
+*.swo
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+
+# 6. Testing & Quality Caches
+.pytest_cache/
+.pytest_tmp/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# 7. Local Checkpoints & Generated Datasets
+data/*
+!data/.gitkeep
+*.checkpoint.json
+iceberg_stage3_predeploy_checkpoint.json
+
+# Spark & Metastore Local Caches
+metastore_db/
+derby.log
+spark-warehouse/
+
+# 8. IDE & Editor Files
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
