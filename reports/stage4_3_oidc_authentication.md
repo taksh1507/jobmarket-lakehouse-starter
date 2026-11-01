@@ -301,3 +301,4 @@ An authorized AWS Administrator must update two configurations in the **AWS IAM 
 | **GitHub Secret Configuration** | `gh secret list` | **PASSED** | `AWS_ROLE_ARN` updated |
 | **Workflow Dispatch Setup** | `gh workflow list` | **PASSED** | `Test AWS OIDC Authentication` active |
 | **Token Claims Extraction** | Live GitHub Runner | **PASSED** | JWT payload inspected & audited |
+
