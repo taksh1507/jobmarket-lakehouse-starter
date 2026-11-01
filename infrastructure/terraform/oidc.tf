@@ -59,11 +59,11 @@ resource "aws_iam_role" "github_actions_pipeline" {
   }
 }
 
-# 3. Least-Privilege IAM Policy for GitHub Actions
+# 3. Hardened Least-Privilege IAM Policy for GitHub Actions (Non-Destructive)
 resource "aws_iam_policy" "github_actions_lakehouse_policy" {
   count       = var.enable_github_oidc ? 1 : 0
   name        = "jobmarket-github-actions-least-privilege"
-  description = "Scoped policy for automated pipeline executing from GitHub Actions against dedicated Lakehouse resources"
+  description = "Scoped non-destructive policy for automated pipeline executing from GitHub Actions against dedicated Lakehouse resources"
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -73,13 +73,6 @@ resource "aws_iam_policy" "github_actions_lakehouse_policy" {
         Effect = "Allow"
         Action = [
           "s3:GetBucketLocation",
-          "s3:GetBucketVersioning",
-          "s3:GetBucketOwnershipControls",
-          "s3:GetBucketPublicAccessBlock",
-          "s3:GetEncryptionConfiguration",
-          "s3:GetLifecycleConfiguration",
-          "s3:GetBucketPolicy",
-          "s3:GetBucketTagging",
           "s3:ListBucket",
           "s3:ListBucketMultipartUploads"
         ]
@@ -92,7 +85,6 @@ resource "aws_iam_policy" "github_actions_lakehouse_policy" {
           "s3:GetObject",
           "s3:GetObjectVersion",
           "s3:PutObject",
-          "s3:DeleteObject",
           "s3:AbortMultipartUpload",
           "s3:ListMultipartUploadParts"
         ]
@@ -106,9 +98,7 @@ resource "aws_iam_policy" "github_actions_lakehouse_policy" {
           "glue:GetDatabases",
           "glue:GetTable",
           "glue:GetTables",
-          "glue:CreateTable",
           "glue:UpdateTable",
-          "glue:DeleteTable",
           "glue:BatchCreatePartition",
           "glue:GetPartition",
           "glue:GetPartitions",
@@ -128,8 +118,7 @@ resource "aws_iam_policy" "github_actions_lakehouse_policy" {
           "athena:StopQueryExecution",
           "athena:GetQueryExecution",
           "athena:GetQueryResults",
-          "athena:GetWorkGroup",
-          "athena:ListWorkGroups"
+          "athena:GetWorkGroup"
         ]
         Resource = [
           "arn:aws:athena:${var.aws_region}:${data.aws_caller_identity.current.account_id}:workgroup/jobmarket_analytics"
