@@ -55,6 +55,7 @@ class PipelineRunConfig(BaseModel):
     max_retries: int = 3
     backoff_factor: float = 1.5
     quality_score_threshold: float = 75.0
+    max_records_per_source: Optional[int] = None
     boards_path: Optional[str] = None
     resume_from_stage: Optional[PipelineStage] = None
 

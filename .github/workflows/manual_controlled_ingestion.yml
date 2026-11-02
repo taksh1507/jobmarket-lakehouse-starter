@@ -1,0 +1,113 @@
+name: Manual Controlled Lakehouse Pipeline Run
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_live_execution:
+        description: "Set to TRUE to confirm live AWS ingestion (defaults to false / simulation)"
+        required: true
+        type: boolean
+        default: false
+      dry_run:
+        description: "Run in Dry-Run simulation mode"
+        required: true
+        type: boolean
+        default: true
+      source:
+        description: "Single API source to ingest"
+        required: true
+        type: choice
+        options:
+          - arbeitnow
+          - remotive
+          - breezy
+        default: arbeitnow
+      max_records:
+        description: "Maximum records to process (hard safety bound: 10 or 20)"
+        required: true
+        type: choice
+        options:
+          - "10"
+          - "20"
+        default: "20"
+
+concurrency:
+  group: jobmarket-lakehouse-pipeline
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  controlled-pipeline:
+    name: Execute Controlled Lakehouse Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,analytics]"
+
+      - name: Safety Gate & Mode Evaluation
+        id: gate
+        run: |
+          echo "=== Evaluating Controlled Pipeline Safety Gate ==="
+          CONFIRM="${{ github.event.inputs.confirm_live_execution }}"
+          DRY_RUN="${{ github.event.inputs.dry_run }}"
+          
+          if [ "$CONFIRM" = "true" ] && [ "$DRY_RUN" = "false" ]; then
+            echo "mode=LIVE" >> $GITHUB_OUTPUT
+            echo "dry_run_flag=" >> $GITHUB_OUTPUT
+            echo "storage_type=s3" >> $GITHUB_OUTPUT
+            echo "[APPROVED] Live cloud execution explicitly confirmed by user."
+          else
+            echo "mode=DRY_RUN" >> $GITHUB_OUTPUT
+            echo "dry_run_flag=--dry-run" >> $GITHUB_OUTPUT
+            echo "storage_type=local" >> $GITHUB_OUTPUT
+            echo "[SAFE] Dry-run simulation mode engaged (safety default)."
+          fi
+
+      - name: Configure AWS Credentials via OIDC
+        if: steps.gate.outputs.mode == 'LIVE'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Verify Assumed Identity
+        if: steps.gate.outputs.mode == 'LIVE'
+        run: |
+          echo "=== Verifying Assumed IAM Role Identity ==="
+          aws sts get-caller-identity
+
+      - name: Execute Controlled Ingestion & Processing
+        run: |
+          echo "=== Running Orchestrator (${{ steps.gate.outputs.mode }}) ==="
+          python -m jobmarket.cli orchestrate run \
+            --sources ${{ github.event.inputs.source }} \
+            --max-records ${{ github.event.inputs.max_records }} \
+            --storage ${{ steps.gate.outputs.storage_type }} \
+            ${{ steps.gate.outputs.dry_run_flag }}
+
+      - name: Upload Execution Audit Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controlled-run-artifacts
+          path: |
+            data/reports/
+            data/checkpoints/
+          retention-days: 14

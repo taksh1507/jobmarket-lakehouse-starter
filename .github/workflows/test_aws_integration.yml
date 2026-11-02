@@ -54,3 +54,4 @@ jobs:
         run: |
           echo "=== 5. Athena Analytics Workgroup ==="
           aws athena get-work-group --work-group jobmarket_analytics
+

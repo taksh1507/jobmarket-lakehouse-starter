@@ -219,3 +219,4 @@ The JobMarket Lakehouse environment has been left in a **safe, cost-conscious id
 - **Security & IAM (25/25):** OIDC federation verified with exact immutable subject claim matching, least-privilege scoping, zero stored AWS access keys, and enforced TLS.
 - **Integration & Validation (25/25):** 91 unit regression tests, 16 Athena SQL analytical queries, and 5-point live cloud integration workflow passing 100%.
 - **FinOps & Operations (23/25):** Strict 1.0 GB Athena query scan cutoff, S3 lifecycle rules configured, zero idle compute charges (< \$0.01/mo). The remaining 2 points are reserved for observing the first scheduled live production run under production load.
+

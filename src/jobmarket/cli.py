@@ -255,6 +255,7 @@ async def run_orchestrate(
     timeout: float = 60.0,
     max_retries: int = 3,
     threshold: float = 75.0,
+    max_records: Optional[int] = None,
     run_id: Optional[str] = None
 ) -> int:
     """Execute or inspect pipeline orchestration."""
@@ -293,7 +294,8 @@ async def run_orchestrate(
         dry_run=dry_run,
         timeout_seconds=timeout,
         max_retries=max_retries,
-        quality_score_threshold=threshold
+        quality_score_threshold=threshold,
+        max_records_per_source=max_records
     )
 
     orchestrator = PipelineOrchestrator(config=cfg)
@@ -363,6 +365,7 @@ def main():
     orch_parser.add_argument("--timeout", type=float, default=60.0, help="Per-source request timeout in seconds")
     orch_parser.add_argument("--max-retries", type=int, default=3, help="Max retry attempts for transient errors")
     orch_parser.add_argument("--threshold", type=float, default=75.0, help="Minimum data quality score threshold")
+    orch_parser.add_argument("--max-records", type=int, help="Maximum number of records to ingest per source")
 
     args = parser.parse_args()
 
@@ -422,7 +425,8 @@ def main():
             run_id=args.run_id,
             timeout=args.timeout,
             max_retries=args.max_retries,
-            threshold=args.threshold
+            threshold=args.threshold,
+            max_records=getattr(args, "max_records", None)
         ))
         sys.exit(exit_code)
 

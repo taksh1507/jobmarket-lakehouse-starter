@@ -206,8 +206,9 @@ class PipelineOrchestrator:
                 try:
                     if self.config.dry_run:
                         logger.info(f"[DRY-RUN] Simulating API collection for {source_name}")
-                        raw_payloads[source_name] = [{"id": f"mock_{i}", "title": f"Mock Job {i}"} for i in range(5)]
-                        total_raw += 5
+                        mock_count = min(5, self.config.max_records_per_source) if self.config.max_records_per_source else 5
+                        raw_payloads[source_name] = [{"id": f"mock_{i}", "title": f"Mock Job {i}"} for i in range(mock_count)]
+                        total_raw += mock_count
                         source_success = True
                         break
 
@@ -215,13 +216,16 @@ class PipelineOrchestrator:
                     res = await engine.ingest_source(adapter)
                     if res.status in ["SUCCESS", "PARTIAL"]:
                         successful_sources.append(source_name)
-                        total_raw += res.record_count
                         # Read saved payload into state for downstream processing
                         if res.bronze_location and Path(res.bronze_location).exists():
                             with open(res.bronze_location, "r", encoding="utf-8") as f:
-                                raw_payloads[source_name] = json.load(f)
+                                payload = json.load(f)
+                                if self.config.max_records_per_source and isinstance(payload, list):
+                                    payload = payload[:self.config.max_records_per_source]
+                                raw_payloads[source_name] = payload
                         else:
                             raw_payloads[source_name] = []
+                        total_raw += len(raw_payloads[source_name])
                         source_success = True
                         break
                     else:

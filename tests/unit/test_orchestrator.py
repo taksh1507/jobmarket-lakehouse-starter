@@ -197,3 +197,26 @@ async def test_resumption_skips_successful_stages(temp_dirs):
     assert resumed_report.status == "DRY_RUN_COMPLETED"
     assert resumed_report.stages[PipelineStage.INPUT_VALIDATION.value].status == StageStatus.SUCCESS
     assert resumed_report.stages[PipelineStage.SILVER_TRANSFORMATION.value].status == StageStatus.SUCCESS
+
+
+@pytest.mark.asyncio
+async def test_max_records_per_source_bounding(temp_dirs):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    cfg = PipelineRunConfig(
+        run_id="test_bounded_run_001",
+        sources=["arbeitnow"],
+        max_records_per_source=3,
+        dry_run=True
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    report = await orch.execute()
+    assert report.status == "DRY_RUN_COMPLETED"
+    assert report.metrics.raw_records_count == 3
+    assert report.stages[PipelineStage.INGESTION.value].records_processed == 3
