@@ -384,6 +384,9 @@ class PipelineOrchestrator:
             self.checkpoint_manager.save_checkpoint(report, state)
             return
 
+        # Check input payload count
+        total_input_items = sum(len(p) for p in raw_payloads.values()) if raw_payloads else 0
+
         # Execute LakehouseETLPipeline
         target_bucket = (
             self._resolve_s3_bucket()
@@ -401,14 +404,27 @@ class PipelineOrchestrator:
 
         res = pipeline.run_pipeline(source_data=raw_payloads if raw_payloads else None)
 
+        # Fail-fast check: if input had items but 0 raw records extracted/parsed
+        raw_extracted = res.get("raw_records", res.get("unique_silver_records", 0))
+        if total_input_items > 0 and raw_extracted == 0:
+            rec.status = StageStatus.FAILED
+            raise ValueError(
+                f"Silver transformation extracted 0 raw records from {total_input_items} input items! "
+                "Possible payload schema mismatch or extraction error."
+            )
+
         rec.completed_at = datetime.now(timezone.utc)
         rec.duration_seconds = round(time.time() - t_start, 3)
         rec.records_processed = res.get("unique_silver_records", 0)
         rec.status = StageStatus.SUCCESS
         rec.metadata = {
+            "raw_records": res.get("raw_records", 0),
             "unique_silver_records": res.get("unique_silver_records", 0),
             "duplicates_prevented": res.get("duplicate_records", 0),
             "skills_records": res.get("skills_records", 0),
+            "inserted_records": res.get("inserted_records", 0),
+            "updated_records": res.get("updated_records", 0),
+            "unchanged_records": res.get("unchanged_records", 0),
             "iceberg_tables_created": res.get("iceberg_tables_created", [])
         }
 
@@ -416,6 +432,13 @@ class PipelineOrchestrator:
         report.metrics.valid_silver_records = res.get("unique_silver_records", 0)
         report.metrics.duplicate_records_prevented = res.get("duplicate_records", 0)
         report.metrics.extracted_skills_count = res.get("skills_records", 0)
+        report.metrics.accepted_records_count = (
+            res.get("inserted_records", 0) + res.get("updated_records", 0) + res.get("unchanged_records", 0)
+        )
+        report.metrics.rejected_records_count = res.get("quarantined_records", 0)
+        report.metrics.inserted_records_count = res.get("inserted_records", 0)
+        report.metrics.updated_records_count = res.get("updated_records", 0)
+        report.metrics.unchanged_records_count = res.get("unchanged_records", 0)
 
         # Load fresh silver records into state for Gold stage
         state["silver_records"] = pipeline._load_existing_records("silver_job_postings")
@@ -488,6 +511,7 @@ class PipelineOrchestrator:
             rec.status = StageStatus.SUCCESS
             rec.metadata = {"mode": "simulated", "gold_datasets_count": 10}
             report.metrics.gold_marts_created = ["gold_simulated_mart"]
+            report.metrics.gold_publication_status = "DRY_RUN_SIMULATED"
             self.checkpoint_manager.save_checkpoint(report, state)
             return
 
@@ -527,6 +551,7 @@ class PipelineOrchestrator:
         }
 
         report.metrics.gold_marts_created = list(gold_datasets.keys())
+        report.metrics.gold_publication_status = "SUCCESS"
         self.checkpoint_manager.save_checkpoint(report, state)
 
     def _run_stage_catalog_sync(
@@ -590,6 +615,9 @@ class PipelineOrchestrator:
         total_duration = round(time.time() - t0, 3)
         report.completed_at = datetime.now(timezone.utc)
         report.metrics.total_duration_seconds = total_duration
+        if not report.metrics.estimated_cost_usd:
+            # Conservative AWS cost estimate ($0.0000004 per S3 PUT/GET, minimal compute)
+            report.metrics.estimated_cost_usd = round(0.00010 + (report.metrics.raw_records_count * 0.000005), 6)
 
         # Save machine-readable JSON report
         report_file = self.reports_dir / f"pipeline_run_{report.run_id}.json"

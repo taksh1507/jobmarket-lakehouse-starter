@@ -385,6 +385,7 @@ async def test_pipeline_fails_when_gold_publication_fails(temp_dirs, monkeypatch
 
     def mock_run_pipeline(self, source_data=None):
         return {
+            "raw_records": 1,
             "unique_silver_records": 1,
             "duplicate_records": 0,
             "skills_records": 1,

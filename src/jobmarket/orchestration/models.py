@@ -70,10 +70,17 @@ class PipelineMetricsSummary(BaseModel):
     quarantined_records: int = 0
     duplicate_records_prevented: int = 0
     extracted_skills_count: int = 0
+    accepted_records_count: int = 0
+    rejected_records_count: int = 0
+    inserted_records_count: int = 0
+    updated_records_count: int = 0
+    unchanged_records_count: int = 0
     overall_quality_score: float = 100.0
     quality_gate_passed: bool = True
     iceberg_snapshots: Dict[str, Optional[int]] = Field(default_factory=dict)
     gold_marts_created: List[str] = Field(default_factory=list)
+    gold_publication_status: str = "PENDING"
+    estimated_cost_usd: float = 0.0
     total_duration_seconds: float = 0.0
 
 

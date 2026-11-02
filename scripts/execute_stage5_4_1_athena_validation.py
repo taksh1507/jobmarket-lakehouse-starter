@@ -153,3 +153,4 @@ out_path.parent.mkdir(parents=True, exist_ok=True)
 out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 print(f"\nSaved execution telemetry to {out_path}")
 print(f"Batch Summary: {summary['total_passed']}/{summary['total_submitted']} PASSED, Total Estimated Cost: ${summary['total_estimated_cost_usd']:.6f} USD")
+

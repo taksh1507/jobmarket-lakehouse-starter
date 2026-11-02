@@ -347,6 +347,12 @@ def transform_single_raw_job(
             title = str(raw_item.get("title") or raw_item.get("name") or raw_item.get("position") or "")
         if not company:
             company = str(raw_item.get("company") or raw_item.get("company_name") or f"{source} Employer")
+        if s_min is None:
+            s_min = raw_item.get("salary_min") or raw_item.get("salary_from") or raw_item.get("min_salary")
+        if s_max is None:
+            s_max = raw_item.get("salary_max") or raw_item.get("salary_to") or raw_item.get("max_salary")
+        if s_curr is None:
+            s_curr = raw_item.get("currency") or raw_item.get("salary_currency")
 
         # 2. Strict validation: Title and source_job_id cannot be blank
         source_job_id = source_job_id.strip()

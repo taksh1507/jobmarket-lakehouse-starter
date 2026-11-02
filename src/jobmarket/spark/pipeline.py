@@ -262,18 +262,26 @@ class LakehouseETLPipeline:
         existing_postings = self._load_existing_records("silver_job_postings")
         global_seen: Dict[str, Dict[str, Any]] = {j["canonical_job_id"]: j for j in existing_postings}
 
+        inserted_count = 0
+        updated_count = 0
+        unchanged_count = 0
+
         for job in all_silver_postings:
             cid = job["canonical_job_id"]
             if cid not in global_seen:
                 global_seen[cid] = job
+                inserted_count += 1
             else:
                 existing = global_seen[cid]
                 # Overlay new/normalized fields; update full record if content differs and collected_at is newer
-                merged = {**existing, **job}
                 if job.get("content_hash") != existing.get("content_hash"):
                     if (job.get("collected_at") or datetime.min) >= (existing.get("collected_at") or datetime.min):
-                        merged = {**job}
-                global_seen[cid] = merged
+                        global_seen[cid] = {**existing, **job}
+                        updated_count += 1
+                    else:
+                        unchanged_count += 1
+                else:
+                    unchanged_count += 1
 
         final_silver_postings = list(global_seen.values())
 
@@ -290,21 +298,30 @@ class LakehouseETLPipeline:
                 skills_seen[key] = {**skills_seen[key], **sk}
         final_silver_skills = list(skills_seen.values())
 
+        # Preserve historical ingestion runs and data quality scores (append-only)
+        existing_runs = self._load_existing_records("silver_ingestion_runs")
+        existing_run_ids = {r["run_id"] for r in existing_runs}
+        final_runs = existing_runs + [r for r in all_runs if r["run_id"] not in existing_run_ids]
+
+        existing_quality = self._load_existing_records("silver_data_quality")
+        existing_q_runs = {q["run_id"] for q in existing_quality}
+        final_quality = existing_quality + [q for q in all_quality if q["run_id"] not in existing_q_runs]
+
         # ---------------------------------------------------------------------
         # 2. Write Apache Iceberg Silver Tables
         # ---------------------------------------------------------------------
         self._write_iceberg_table("silver_job_postings", final_silver_postings, partition_field="source")
         self._write_iceberg_table("silver_job_skills", final_silver_skills, partition_field="source")
-        self._write_iceberg_table("silver_ingestion_runs", all_runs, partition_field="source")
-        self._write_iceberg_table("silver_data_quality", all_quality, partition_field="source")
+        self._write_iceberg_table("silver_ingestion_runs", final_runs, partition_field="source")
+        self._write_iceberg_table("silver_data_quality", final_quality, partition_field="source")
 
         # ---------------------------------------------------------------------
         # 3. Generate Gold Analytics Datasets
         # ---------------------------------------------------------------------
         gold_datasets = build_all_gold_datasets(
             silver_records=final_silver_postings,
-            runs_records=all_runs,
-            quality_records=all_quality
+            runs_records=final_runs,
+            quality_records=final_quality
         )
 
         for gold_name, records in gold_datasets.items():
@@ -314,13 +331,18 @@ class LakehouseETLPipeline:
 
         summary = {
             "raw_records": total_raw,
+            "accepted_records": len(all_silver_postings),
+            "rejected_records": len(all_quarantined),
+            "inserted_records": inserted_count,
+            "updated_records": updated_count,
+            "unchanged_records": unchanged_count,
             "valid_records": len(all_silver_postings),
             "quarantined_records": len(all_quarantined),
             "duplicate_records": total_duplicates,
             "unique_silver_records": len(final_silver_postings),
-            "skills_records": len(all_silver_skills),
-            "ingestion_runs_count": len(all_runs),
-            "quality_evaluations_count": len(all_quality),
+            "skills_records": len(final_silver_skills),
+            "ingestion_runs_count": len(final_runs),
+            "quality_evaluations_count": len(final_quality),
             "gold_datasets_count": len(gold_datasets),
             "processing_duration_seconds": total_duration,
             "iceberg_tables_created": [
