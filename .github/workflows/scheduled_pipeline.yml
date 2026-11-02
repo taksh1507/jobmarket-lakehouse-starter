@@ -7,30 +7,40 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Run in Dry-Run simulation mode"
-        required: false
+        description: "Run in Dry-Run simulation mode (defaults to true / safe simulation)"
+        required: true
         type: boolean
         default: true
       sources:
-        description: "Space-separated list of API sources (leave empty for all working sources)"
+        description: "Space-separated list of API sources (e.g. arbeitnow, leave empty for default)"
         required: false
         type: string
-        default: ""
+        default: "arbeitnow"
 
-# Safe concurrency control: Prevent parallel overlapping runs from executing simultaneously
+# Mutual Exclusion: Shares identical concurrency group with manual controlled ingestion
 concurrency:
   group: jobmarket-lakehouse-pipeline
   cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
 
 jobs:
   orchestrate-pipeline:
     name: Execute Daily Orchestrated Ingestion & Refresh
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Verify Executed Git Revision
+        run: |
+          echo "=== Pipeline Execution Revision ==="
+          git log -1 --oneline
+          echo "Commit SHA: $(git rev-parse HEAD)"
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -43,32 +53,60 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,analytics]"
 
-      # Prepared AWS OIDC Authentication Step (Inactive - Awaiting Administrator Role Deployment)
-      # To activate after Stage 4.2 role deployment: uncomment this block and add repository secrets
-      # - name: Configure AWS Credentials via OIDC
-      #   if: ${{ github.event.inputs.dry_run == 'false' }}
-      #   uses: aws-actions/configure-aws-credentials@v4
-      #   with:
-      #     role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-      #     aws-region: us-east-1
-      #     audience: sts.amazonaws.com
-
-      - name: Run Pipeline Orchestrator (Dry-Run or Live)
+      - name: Safety Guard & Activation Control (Fail-Closed)
+        id: guard
         run: |
-          DRY_RUN_FLAG=""
-          if [ "${{ github.event.inputs.dry_run }}" != "false" ]; then
-            DRY_RUN_FLAG="--dry-run"
+          echo "=== Evaluating Production Scheduling Safety Controls ==="
+          EVENT_NAME="${{ github.event_name }}"
+          REQUESTED_DRY_RUN="${{ github.event.inputs.dry_run }}"
+          ACTIVATION_SECRET="${{ secrets.SCHEDULED_LIVE_AUTHORIZED }}"
+          
+          # Fail-Closed Rule: Live cloud execution requires explicit dual authorization.
+          # Default to DRY_RUN under all conditions unless SCHEDULED_LIVE_AUTHORIZED is explicitly 'true'.
+          if [ "$ACTIVATION_SECRET" = "true" ] && [ "$REQUESTED_DRY_RUN" = "false" ]; then
+            echo "mode=LIVE" >> $GITHUB_OUTPUT
+            echo "dry_run_flag=" >> $GITHUB_OUTPUT
+            echo "storage_type=s3" >> $GITHUB_OUTPUT
+            echo "sync_catalog_flag=--sync-catalog" >> $GITHUB_OUTPUT
+            echo "[APPROVED] Scheduled live execution authorized by repository secret."
+          else
+            echo "mode=DRY_RUN" >> $GITHUB_OUTPUT
+            echo "dry_run_flag=--dry-run" >> $GITHUB_OUTPUT
+            echo "storage_type=local" >> $GITHUB_OUTPUT
+            echo "sync_catalog_flag=" >> $GITHUB_OUTPUT
+            echo "[LOCKED] Scheduled live ingestion is DISABLED (safety default). Running in DRY-RUN mode."
+          fi
+
+      - name: Configure AWS Credentials via OIDC
+        if: steps.guard.outputs.mode == 'LIVE'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+          audience: sts.amazonaws.com
+
+      - name: Run Pipeline Orchestrator (Dry-Run or Guarded Live)
+        run: |
+          echo "=== Running Orchestrator in mode: ${{ steps.guard.outputs.mode }} ==="
+          SOURCES_ARG=""
+          if [ -n "${{ github.event.inputs.sources }}" ]; then
+            SOURCES_ARG="--sources ${{ github.event.inputs.sources }}"
           fi
           
-          python -m jobmarket.cli orchestrate run $DRY_RUN_FLAG
+          python -m jobmarket.cli orchestrate run \
+            $SOURCES_ARG \
+            --max-records 20 \
+            --storage ${{ steps.guard.outputs.storage_type }} \
+            --bucket jobmarket-lakehouse-dev-3ef1081d \
+            ${{ steps.guard.outputs.sync_catalog_flag }} \
+            ${{ steps.guard.outputs.dry_run_flag }}
 
       - name: Upload Execution Audit Artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pipeline-run-reports
+          name: scheduled-run-reports
           path: |
             data/reports/
             data/checkpoints/
           retention-days: 14
-

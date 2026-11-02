@@ -117,6 +117,8 @@ class PipelineOrchestrator:
                 config=self.config
             )
 
+        report.metrics.execution_mode = "DRY_RUN" if self.config.dry_run else "LIVE"
+
         logger.info(f"=== Starting Lakehouse Pipeline Run: {self.config.run_id} (Dry-Run: {self.config.dry_run}) ===")
 
         try:
@@ -185,6 +187,19 @@ class PipelineOrchestrator:
             logger.exception(f"Pipeline failed during execution: {e}")
             report.status = "FAILED"
             report.error = str(e)
+            err_str = str(e).lower()
+            if report.metrics.failed_sources or "network" in err_str or "http" in err_str or "503" in err_str or "timeout" in err_str:
+                report.metrics.error_category = "NETWORK_API_ERROR"
+            elif "extraction" in err_str or "schema" in err_str:
+                report.metrics.error_category = "SCHEMA_EXTRACTION_ERROR"
+            elif "quality" in err_str:
+                report.metrics.error_category = "DATA_QUALITY_GATE_ERROR"
+            elif "gold" in err_str:
+                report.metrics.error_category = "GOLD_MART_ERROR"
+            elif "iceberg" in err_str or "commit" in err_str or "occ" in err_str:
+                report.metrics.error_category = "ICEBERG_COMMIT_ERROR"
+            else:
+                report.metrics.error_category = "GENERAL_PIPELINE_ERROR"
 
         finally:
             self._record_final_summary(report, t0)
@@ -327,6 +342,7 @@ class PipelineOrchestrator:
             "payloads_verified": len(raw_payloads),
             "storage_mode": "dry_run" if self.config.dry_run else self.config.storage_type
         }
+        report.metrics.bronze_persistence_status = "SUCCESS" if not self.config.dry_run else "DRY_RUN_SIMULATED"
 
         self.checkpoint_manager.save_checkpoint(report, state)
 
@@ -381,6 +397,7 @@ class PipelineOrchestrator:
             rec.records_processed = sum(len(p) for p in raw_payloads.values())
             rec.status = StageStatus.SUCCESS
             rec.metadata = {"mode": "simulated", "iceberg_tables_updated": 0}
+            report.metrics.silver_commit_status = "DRY_RUN_SIMULATED"
             self.checkpoint_manager.save_checkpoint(report, state)
             return
 
@@ -439,6 +456,7 @@ class PipelineOrchestrator:
         report.metrics.inserted_records_count = res.get("inserted_records", 0)
         report.metrics.updated_records_count = res.get("updated_records", 0)
         report.metrics.unchanged_records_count = res.get("unchanged_records", 0)
+        report.metrics.silver_commit_status = "SUCCESS"
 
         # Load fresh silver records into state for Gold stage
         state["silver_records"] = pipeline._load_existing_records("silver_job_postings")
@@ -538,8 +556,7 @@ class PipelineOrchestrator:
             sync_catalog=self.config.sync_catalog,
             glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse")
         )
-        for gold_name, records in gold_datasets.items():
-            pipeline._write_gold_dataset(gold_name, records)
+        manifest_info = pipeline._publish_all_gold_datasets(gold_datasets)
 
         rec.completed_at = datetime.now(timezone.utc)
         rec.duration_seconds = round(time.time() - t_start, 3)
@@ -547,7 +564,8 @@ class PipelineOrchestrator:
         rec.status = StageStatus.SUCCESS
         rec.metadata = {
             "gold_datasets_count": len(gold_datasets),
-            "datasets": list(gold_datasets.keys())
+            "datasets": list(gold_datasets.keys()),
+            "generation_id": manifest_info.get("generation_id")
         }
 
         report.metrics.gold_marts_created = list(gold_datasets.keys())

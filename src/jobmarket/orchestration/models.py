@@ -3,7 +3,7 @@ Data models and state definitions for JobMarket Lakehouse pipeline orchestration
 """
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from pydantic import BaseModel, Field
 
 
@@ -77,11 +77,15 @@ class PipelineMetricsSummary(BaseModel):
     unchanged_records_count: int = 0
     overall_quality_score: float = 100.0
     quality_gate_passed: bool = True
-    iceberg_snapshots: Dict[str, Optional[int]] = Field(default_factory=dict)
+    execution_mode: str = "DRY_RUN"
+    bronze_persistence_status: str = "PENDING"
+    silver_commit_status: str = "PENDING"
+    iceberg_snapshots: Dict[str, Optional[Union[int, str]]] = Field(default_factory=dict)
     gold_marts_created: List[str] = Field(default_factory=list)
     gold_publication_status: str = "PENDING"
     estimated_cost_usd: float = 0.0
     total_duration_seconds: float = 0.0
+    error_category: Optional[str] = None
 
 
 class PipelineRunReport(BaseModel):

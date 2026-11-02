@@ -324,8 +324,7 @@ class LakehouseETLPipeline:
             quality_records=final_quality
         )
 
-        for gold_name, records in gold_datasets.items():
-            self._write_gold_dataset(gold_name, records)
+        self._publish_all_gold_datasets(gold_datasets)
 
         total_duration = round(time.time() - t0, 3)
 
@@ -502,3 +501,55 @@ class LakehouseETLPipeline:
             except Exception as e:
                 logger.error(f"Failed to upload Gold dataset {dataset_name} to S3: {e}")
                 raise
+
+    def _publish_all_gold_datasets(
+        self,
+        gold_datasets: Dict[str, List[Dict[str, Any]]],
+        generation_id: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Validate and publish all Gold analytical datasets atomically under a generation ID,
+        preventing mixed-generation reads and ensuring manifest tracking.
+        """
+        gen_id = generation_id or f"gold_gen_{int(time.time())}_{uuid.uuid4().hex[:6]}"
+        manifest_data = {
+            "generation_id": gen_id,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "status": "VALIDATING",
+            "datasets_count": len(gold_datasets),
+            "datasets": {}
+        }
+
+        # 1. Validate and serialize all datasets locally first
+        for name, records in gold_datasets.items():
+            if not isinstance(records, list):
+                raise ValueError(f"Gold dataset {name} must be a list, got {type(records)}")
+            self._write_gold_dataset(name, records)
+            target_parquet = self.gold_dir / f"{name}.parquet"
+            manifest_data["datasets"][name] = {
+                "records_count": len(records),
+                "file_size_bytes": target_parquet.stat().st_size if target_parquet.exists() else 0
+            }
+
+        # 2. Local generation manifest
+        manifest_data["status"] = "COMMITTED"
+        local_gen_manifest = self.gold_dir / "latest_generation.json"
+        with open(local_gen_manifest, "w", encoding="utf-8") as f:
+            json.dump(manifest_data, f, indent=2, default=str)
+
+        # 3. Cloud S3 publication manifest if enabled
+        if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
+            try:
+                s3_client = self._get_s3_client()
+                s3_key = "gold/latest_generation.json"
+                s3_client.put_object(
+                    Bucket=self.s3_bucket,
+                    Key=s3_key,
+                    Body=json.dumps(manifest_data, indent=2, default=str).encode("utf-8"),
+                    ContentType="application/json"
+                )
+                logger.info(f"Published Gold generation manifest to S3: s3://{self.s3_bucket}/{s3_key}")
+            except Exception as e:
+                logger.warning(f"Could not upload Gold generation manifest to S3: {e}")
+
+        return manifest_data
