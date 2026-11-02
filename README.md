@@ -3,7 +3,8 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Apache Iceberg](https://img.shields.io/badge/lakehouse-Apache%20Iceberg-blue)](https://iceberg.apache.org/)
 [![AWS Data Stack](https://img.shields.io/badge/AWS-S3%20%7C%20Glue%20%7C%20Athena-orange)](https://aws.amazon.com/)
-[![Tests](https://img.shields.io/badge/tests-219%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-283%20passed-brightgreen.svg)]()
+[![Monitoring](https://img.shields.io/badge/Observability-Local--First%20%7C%20Zero%20Spend-blue)](docs/MONITORING_ARCHITECTURE.md)
 [![Dashboard](https://img.shields.io/badge/Streamlit-Dashboard-ff4b4b.svg)](dashboard/app.py)
 [![REST API](https://img.shields.io/badge/FastAPI-REST%20API%20v1-009688.svg)](api/main.py)
 [![AWS S3 Deployed](https://img.shields.io/badge/S3%20Bucket-jobmarket--lakehouse--dev--3ef1081d-success)](https://aws.amazon.com/)
@@ -11,6 +12,29 @@
 **JobMarket Lakehouse** is an automated cloud data platform that collects job postings from heterogeneous recruitment APIs, standardizes data models into a unified schema, validates quality with rigorous data governance rules, and manages Bronze, Silver, and Gold lakehouse tables powered by **Apache Iceberg**, **AWS S3**, **AWS Glue**, and **Amazon Athena**.
 
 > 📖 **Canonical Engineering Reference:** See the comprehensive [Project Master Summary](docs/PROJECT_MASTER_SUMMARY.md) for full architecture, data contracts, historical stages, cloud baselines, and production readiness.
+
+---
+
+## Production Monitoring, Observability & Alerting (Stage 7)
+
+The platform includes an automated, local-first monitoring and alerting runtime (`monitoring/`) that continuously evaluates 8 operational subsystems, applies 20 deterministic alert rules, persists deduplicated alert state in SQLite, and provides operator diagnostics across CLI and UI interfaces with **$0.00 cloud query spend**.
+
+### Key Capabilities
+- **8 Monitored Subsystems:** Raw Ingestion Pipelines, Source Providers (8 adapters), Data Freshness, Incremental Checkpoints (CDC), Apache Iceberg Silver Tables (4 tables), Gold Mart Invariants (10 marts), FastAPI Service Readiness, Streamlit Dashboard Health, and FinOps Guardrails.
+- **20 Deterministic Alert Rules:** Stable `SHA256` alert fingerprinting, occurrence counting, automatic lifecycle resolution (`ACTIVE` ➔ `RESOLVED`), and severity escalation.
+- **Fail-Closed Disarmed Scheduling Awareness:** Schedule-aware freshness rules distinguish intentional manual-only operation from pipeline failures without false alarms.
+- **Multi-Format CLI & Exports:** Console summaries, JSON diagnostic snapshots, and CSV tabular output (`scripts/run_monitoring.py`).
+- **Interactive UI Integration:** Dedicated **Platform Health & Ops** view in the Streamlit dashboard (`dashboard/pages/platform_health.py`).
+
+```bash
+# Run local monitoring evaluation (offline, zero cloud spend)
+python scripts/run_monitoring.py --mode offline --export
+
+# Run synthetic demo scenario verification
+python scripts/run_monitoring.py --mode demo
+```
+
+> 📖 **Monitoring Documentation:** See [Monitoring Architecture](docs/MONITORING_ARCHITECTURE.md), [Alert Rules Catalog](docs/ALERT_RULES.md), [Incident Runbook](docs/MONITORING_RUNBOOK.md), and [Stage 7 Completion Report](reports/stage7_monitoring_observability.md).
 
 ---
 
@@ -227,18 +251,20 @@ The data lakehouse DDL and analytics queries are located in `sql/`:
 ```
 jobmarket-lakehouse/
 ├── src/jobmarket/           # Ingestion engine, 18 adapters, schemas, Iceberg pipelines
+├── monitoring/              # Stage 7 Monitoring engine (collectors, rules, store, formatters)
 ├── api/                     # Stage 6.1 FastAPI REST API (routes, services, schemas, middleware)
-├── dashboard/               # Stage 6 Streamlit Analytics Dashboard (pages, components, filters)
+├── dashboard/               # Stage 6 Streamlit Analytics Dashboard (9 pages, components, filters)
 ├── tests/
+│   ├── monitoring/          # 63 monitoring, rule, alert, and failure-injection tests (A-X)
 │   ├── api/                 # 39 API integration and unit tests
-│   ├── dashboard/           # Dashboard smoke, filter, and metric tests
+│   ├── dashboard/           # 41 Dashboard smoke, AppTest, filter, and metric tests
 │   ├── unit/                # Engine, pipeline, Iceberg, CDC, and quality tests
 │   └── fixtures/            # Mock responses and synthetic data
 ├── infrastructure/          # Terraform AWS Lakehouse IaC (S3, Glue, Athena, IAM, OIDC)
 ├── sql/                     # Apache Iceberg DDL and Athena analytics SQL
 ├── docs/                    # Architecture guides, API catalog, runbooks, summaries
 ├── reports/                 # Formal stage verification and audit reports
-├── scripts/                 # Operational CLI, sync, and verification scripts
+├── scripts/                 # Operational CLI, monitoring, sync, and verification scripts
 ├── pyproject.toml           # Project build specifications & dependencies
 └── README.md                # Platform documentation
 ```

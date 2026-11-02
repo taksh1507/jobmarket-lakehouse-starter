@@ -73,5 +73,6 @@ PAGES = {
     "geography": {"title": "Geographic & Remote", "icon": "🌍"},
     "sources": {"title": "Source Reliability", "icon": "🔌"},
     "data_quality": {"title": "Data Quality & Health", "icon": "🛡️"},
+    "platform_health": {"title": "Platform Health & Ops", "icon": "🛰️"},
 }
 

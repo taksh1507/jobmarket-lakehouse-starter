@@ -301,9 +301,10 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 
 ## 10. Automated Testing History
 
-- **Unit & Integration Suite (`pytest`):** 219 tests passing consistently across unit, dashboard, and API test suites.
+- **Unit & Integration Suite (`pytest`):** 283 tests passing consistently across unit, dashboard, API, and monitoring test suites.
+- **Monitoring & Observability Suite (`tests/monitoring/`):** 63 tests covering 8 collectors, 20 deterministic alert rules, stable SHA256 alert fingerprinting, SQLite-backed deduplication and auto-resolution, schedule-aware data freshness, credential protection, and 24 failure-injection scenarios (Scenarios A through X).
 - **REST API Integration Suite (`tests/api/`):** 39 tests covering all 14 endpoints, probes, metadata, pagination, whitelisted sorting, in-memory caching with automatic generation purge, CORS security, and constant-time API key verification.
-- **Dashboard Smoke Suite (`test_dashboard_smoke.py`):** 9 Streamlit AppTest automated tests verifying all 8 views render error-free.
+- **Dashboard Smoke Suite (`test_dashboard_smoke.py`):** 10 Streamlit AppTest automated tests verifying all 9 views render error-free (including Platform Health & Ops).
 - **SQL Analytics Suite (`scripts/test_athena_queries.py`):** 16 queries passing on DuckDB in ~3 seconds.
 - **Live Athena Analytics:** 17 queries passing on Amazon Athena Engine 3 in 33.86 seconds.
 - **Deterministic 20-Record Lifecycle (`test_incremental_idempotency.py`):**
@@ -351,9 +352,10 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 | **Idempotency & Deduplication** | **VERIFIED** | 100% duplicate prevention verified on real & fixture data. |
 | **Athena Interactive Querying** | **VERIFIED** | 17 live queries verified on Athena Engine 3. |
 | **Scheduled Live Activation** | **DISARMED** | Safe-fail fail-closed gate locked. |
-| **Interactive Analytics Dashboard** | **VERIFIED** | Streamlit + Plotly local analytics app with 8 views & dual data mode. |
+| **Interactive Analytics Dashboard** | **VERIFIED** | Streamlit + Plotly local analytics app with 9 views (including Platform Health & Ops) & dual data mode. |
 | **Production Analytics REST API** | **VERIFIED** | FastAPI + Pydantic v2 read-only API with 14 endpoints, sub-35 ms caching, zero cloud mutations. |
+| **Production Monitoring & Alerting** | **VERIFIED** | Local-first observability engine, 8 subsystems, 20 deterministic rules, SQLite store, zero cloud spend. |
 
 ### Operational State:
-All production data pipelines, lakehouse marts, Streamlit analytics dashboard (Stage 6), and FastAPI analytics REST API (Stage 6.1) are fully implemented, verified, and passing 219 automated tests with $0.00 cloud spend. Ingestion pipelines remain disarmed (`ENABLE_SCHEDULED_INGESTION=false`).
+All production data pipelines, lakehouse marts, Streamlit analytics dashboard (Stage 6), FastAPI analytics REST API (Stage 6.1), and Production-Structured Monitoring and Alerting System (Stage 7) are fully implemented, verified, and passing 283 automated tests with $0.00 cloud spend. Ingestion pipelines remain disarmed (`ENABLE_SCHEDULED_INGESTION=false`).
 

@@ -1,0 +1,170 @@
+{
+  "snapshot_id": "snap_20261102_165131_1a9616",
+  "mode": "demo",
+  "captured_at": "2026-11-02T16:51:31.228150Z",
+  "overall_status": "WARNING",
+  "summary": {
+    "total_checks": 6,
+    "healthy_count": 4,
+    "warning_count": 2,
+    "critical_count": 0,
+    "unknown_count": 0,
+    "not_applicable_count": 0,
+    "active_alerts_count": 1,
+    "critical_alerts_count": 0,
+    "warning_alerts_count": 0,
+    "component_statuses": {
+      "gold": "HEALTHY",
+      "pipeline": "HEALTHY",
+      "checkpoint": "WARNING",
+      "source": "WARNING",
+      "finops": "HEALTHY",
+      "iceberg": "HEALTHY"
+    }
+  },
+  "observations": [
+    {
+      "check_id": "check_gold_manifest_committed",
+      "check_name": "Gold Generation Committed Status",
+      "component": "gold",
+      "source": null,
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "[DEMO] Gold generation 'demo_gold_gen_2026' is COMMITTED.",
+      "evidence": {
+        "generation_id": "demo_gold_gen_2026",
+        "status": "COMMITTED"
+      },
+      "generation_id": "demo_gold_gen_2026",
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_pipeline_latest_run_status",
+      "check_name": "Latest Pipeline Execution Status",
+      "component": "pipeline",
+      "source": null,
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "[DEMO] Pipeline execution 'demo_run_001' completed successfully.",
+      "evidence": {
+        "run_id": "demo_run_001",
+        "records_processed": 20
+      },
+      "generation_id": null,
+      "run_id": "demo_run_001",
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_checkpoint_freshness",
+      "check_name": "Checkpoint Age",
+      "component": "checkpoint",
+      "source": "arbeitnow",
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "WARNING",
+      "severity": "LOW",
+      "message": "[DEMO] Source checkpoint for 'arbeitnow' is 52 hours old (> 48h warning threshold).",
+      "evidence": {
+        "age_hours": 52.0,
+        "source": "arbeitnow"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_lever",
+      "check_name": "Source Health: lever",
+      "component": "source",
+      "source": "lever",
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "WARNING",
+      "severity": "MEDIUM",
+      "message": "[DEMO] Simulated upstream provider latency on Lever ATS API.",
+      "evidence": {
+        "source": "lever",
+        "simulated_error_rate": 0.15
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": "Inspect Lever ATS connector status."
+    },
+    {
+      "check_id": "check_finops_s3_growth",
+      "check_name": "S3 Storage Growth Anomaly",
+      "component": "finops",
+      "source": null,
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "[DEMO] Storage growth is within expected thresholds (+2.1% vs baseline).",
+      "evidence": {
+        "growth_pct": 2.1
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_snapshot_silver_job_postings",
+      "check_name": "Iceberg Current Snapshot for silver_job_postings",
+      "component": "iceberg",
+      "source": null,
+      "environment": "synthetic_demo",
+      "observed_at": "2026-11-02T16:51:31.228150Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "[DEMO] Iceberg table 'silver_job_postings' has valid active snapshot 987654321.",
+      "evidence": {
+        "snapshot_id": 987654321
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    }
+  ],
+  "active_alerts": [
+    {
+      "alert_id": "ALT-5b904ecccc3e7e94",
+      "rule_id": "RULE_SOURCE_FRESHNESS_WARNING",
+      "component": "source",
+      "source": "lever",
+      "resource_id": "lever",
+      "severity": "LOW",
+      "state": "ACTIVE",
+      "description": "[DEMO] Simulated upstream provider latency on Lever ATS API.",
+      "impact": "Source provider 'lever' has elevated error rate or degraded uptime.",
+      "recommended_action": "Verify upstream recruitment API health for 'lever'.",
+      "evidence": {
+        "source": "lever",
+        "simulated_error_rate": 0.15
+      },
+      "first_seen": "2026-11-02T16:36:08.155338Z",
+      "last_seen": "2026-11-02T16:51:31.229185Z",
+      "occurrence_count": 8,
+      "resolution_timestamp": null,
+      "acknowledged_at": null,
+      "acknowledged_by": null
+    }
+  ],
+  "resolved_alerts": [],
+  "metadata": {
+    "environment": "demo",
+    "read_only": true,
+    "zero_athena_queries": true,
+    "zero_cloud_mutations": true
+  }
+}

@@ -42,7 +42,7 @@ jobmarket = "jobmarket.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["jobmarket*", "dashboard*", "api*"]
+include = ["jobmarket*", "dashboard*", "api*", "monitoring*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

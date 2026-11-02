@@ -24,6 +24,7 @@ from dashboard.pages import (
     geography,
     hiring_trends,
     overview,
+    platform_health,
     salaries,
     skills,
     sources,
@@ -83,6 +84,7 @@ def main() -> None:
         "geography": geography.render_page,
         "sources": sources.render_page,
         "data_quality": data_quality.render_page,
+        "platform_health": platform_health.render_page,
     }
 
     render_fn = PAGE_ROUTER.get(selected_page_key, overview.render_page)

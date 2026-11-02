@@ -1,0 +1,659 @@
+{
+  "snapshot_id": "snap_20261102_165119_c40f8b",
+  "mode": "offline",
+  "captured_at": "2026-11-02T16:51:19.663214Z",
+  "overall_status": "HEALTHY",
+  "summary": {
+    "total_checks": 31,
+    "healthy_count": 29,
+    "warning_count": 0,
+    "critical_count": 0,
+    "unknown_count": 0,
+    "not_applicable_count": 2,
+    "active_alerts_count": 0,
+    "critical_alerts_count": 0,
+    "warning_alerts_count": 0,
+    "component_statuses": {
+      "gold": "HEALTHY",
+      "pipeline": "HEALTHY",
+      "checkpoint": "HEALTHY",
+      "iceberg": "HEALTHY",
+      "source": "HEALTHY",
+      "api": "NOT_APPLICABLE",
+      "dashboard": "NOT_APPLICABLE",
+      "finops": "HEALTHY"
+    }
+  },
+  "observations": [
+    {
+      "check_id": "check_gold_manifest_committed",
+      "check_name": "Gold Generation Committed Status",
+      "component": "gold",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.664162Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Gold generation 'gold_gen_1793623841_682652' is marked COMMITTED.",
+      "evidence": {
+        "generation_id": "gold_gen_1793623841_682652",
+        "status": "COMMITTED",
+        "manifest_path": "C:\\Users\\dell\\Desktop\\projects\\jobmarket-lakehouse-starter\\.cache\\jobmarket\\generations\\gold_gen_1793623841_682652\\generation_manifest.json"
+      },
+      "generation_id": "gold_gen_1793623841_682652",
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_gold_marts_presence",
+      "check_name": "All 10 Gold Marts Present & Valid",
+      "component": "gold",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.704920Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "All 10 required Gold analytical datasets are present and valid Parquet.",
+      "evidence": {
+        "expected_count": 10,
+        "present_count": 10
+      },
+      "generation_id": "gold_gen_1793623841_682652",
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_gold_generation_freshness",
+      "check_name": "Gold Generation Freshness",
+      "component": "gold",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.704920Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Gold generation is FRESH (4.0 hours old).",
+      "evidence": {
+        "age_hours": 4.0,
+        "created_at": "2026-11-02T12:50:41.043543+00:00"
+      },
+      "generation_id": "gold_gen_1793623841_682652",
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_gold_isolation_boundary",
+      "check_name": "Gold Publication Model Boundary",
+      "component": "gold",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.704920Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Gold dataset generation uses sequential Parquet writes with committed manifest marker. (Architectural note: Multi-table operations do not provide cross-dataset distributed two-phase commit).",
+      "evidence": {
+        "datasets_count": 10,
+        "generation_id": "gold_gen_1793623841_682652"
+      },
+      "generation_id": "gold_gen_1793623841_682652",
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_pipeline_latest_run_status",
+      "check_name": "Latest Pipeline Execution Status",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.706886Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Latest pipeline execution 'run_1793623826_72730e' succeeded with status SUCCESS.",
+      "evidence": {
+        "run_id": "run_1793623826_72730e",
+        "status": "SUCCESS",
+        "started_at": "2026-11-02T12:50:26.668843Z",
+        "completed_at": "2026-11-02T12:50:43.069013Z",
+        "dry_run": false
+      },
+      "generation_id": null,
+      "run_id": "run_1793623826_72730e",
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_pipeline_record_accounting",
+      "check_name": "Pipeline Ingestion Record Accounting",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.707889Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Run 'run_1793623826_72730e' processed 20 raw records (inserted: 20, updated: 0, unchanged: 0, total Silver: 484).",
+      "evidence": {
+        "raw_records": 20,
+        "inserted_records": 20,
+        "updated_records": 0,
+        "unchanged_records": 0,
+        "duplicates_prevented": 0,
+        "total_silver_postings": 484
+      },
+      "generation_id": null,
+      "run_id": "run_1793623826_72730e",
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_pipeline_dq_gate",
+      "check_name": "Pipeline Data Quality Contract Gate",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.707889Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Data quality contract score is 100.0% (meets >= 75.0% floor).",
+      "evidence": {
+        "dq_score": 100.0,
+        "threshold": 75.0,
+        "gate_passed": true
+      },
+      "generation_id": null,
+      "run_id": "run_1793623826_72730e",
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_checkpoint_schema_version",
+      "check_name": "Checkpoint Schema Compatibility",
+      "component": "checkpoint",
+      "source": "arbeitnow",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.708891Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Checkpoint schema version is valid (1.0.0).",
+      "evidence": {
+        "schema_version": "1.0.0"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_checkpoint_committed_status",
+      "check_name": "Checkpoint Execution Status",
+      "component": "checkpoint",
+      "source": "arbeitnow",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.708891Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Checkpoint is confirmed COMMITTED for run 'run_1793623826_72730e' (20 records processed).",
+      "evidence": {
+        "source": "arbeitnow",
+        "run_id": "run_1793623826_72730e",
+        "status": "COMMITTED",
+        "records_processed": 20
+      },
+      "generation_id": null,
+      "run_id": "run_1793623826_72730e",
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_checkpoint_freshness",
+      "check_name": "Checkpoint Age",
+      "component": "checkpoint",
+      "source": "arbeitnow",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.708891Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Checkpoint age is 4.0 hours. (Scheduled live ingestion is disarmed).",
+      "evidence": {
+        "age_hours": 4.0,
+        "scheduled_live_disarmed": true
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_snapshot_silver_job_postings",
+      "check_name": "Iceberg Current Snapshot for silver_job_postings",
+      "component": "iceberg",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.708891Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Table 'silver_job_postings' has valid active snapshot 1793538872324 (1 snapshots in history).",
+      "evidence": {
+        "table": "silver_job_postings",
+        "current_snapshot_id": 1793538872324,
+        "snapshots_count": 1,
+        "snapshot_timestamp_ms": 1793538872324,
+        "operation": "append"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_snapshot_silver_job_skills",
+      "check_name": "Iceberg Current Snapshot for silver_job_skills",
+      "component": "iceberg",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Table 'silver_job_skills' has valid active snapshot 1793538873343 (1 snapshots in history).",
+      "evidence": {
+        "table": "silver_job_skills",
+        "current_snapshot_id": 1793538873343,
+        "snapshots_count": 1,
+        "snapshot_timestamp_ms": 1793538873343,
+        "operation": "append"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_snapshot_silver_ingestion_runs",
+      "check_name": "Iceberg Current Snapshot for silver_ingestion_runs",
+      "component": "iceberg",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Table 'silver_ingestion_runs' has valid active snapshot 1793538873438 (1 snapshots in history).",
+      "evidence": {
+        "table": "silver_ingestion_runs",
+        "current_snapshot_id": 1793538873438,
+        "snapshots_count": 1,
+        "snapshot_timestamp_ms": 1793538873438,
+        "operation": "append"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_snapshot_silver_data_quality",
+      "check_name": "Iceberg Current Snapshot for silver_data_quality",
+      "component": "iceberg",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Table 'silver_data_quality' has valid active snapshot 1793538873540 (1 snapshots in history).",
+      "evidence": {
+        "table": "silver_data_quality",
+        "current_snapshot_id": 1793538873540,
+        "snapshots_count": 1,
+        "snapshot_timestamp_ms": 1793538873540,
+        "operation": "append"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_iceberg_row_count_guard",
+      "check_name": "Iceberg Row Count Verification Policy",
+      "component": "iceberg",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Exact table row counts from metadata alone are marked NOT_VERIFIED without full Parquet scans to prevent unnecessary I/O. Zero Athena queries executed.",
+      "evidence": {
+        "paid_athena_queries": 0
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_github_fail_closed_guard",
+      "check_name": "Fail-Closed Scheduling Safety Gate",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Scheduled pipeline enforces fail-closed dual authorization with DRY_RUN default.",
+      "evidence": {
+        "activation_secret_required": "SCHEDULED_LIVE_AUTHORIZED",
+        "default_mode": "DRY_RUN",
+        "default_storage": "local"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_github_concurrency_group",
+      "check_name": "Pipeline Mutual Exclusion Concurrency Group",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.710004Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Pipeline workflows share unified concurrency group 'jobmarket-lakehouse-pipeline' with cancel-in-progress: false.",
+      "evidence": {
+        "concurrency_group": "jobmarket-lakehouse-pipeline",
+        "cancel_in_progress": false
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_github_unauthorized_live_run",
+      "check_name": "Unauthorized Live Scheduled Run Detection",
+      "component": "pipeline",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "No unauthorized live scheduled pipeline executions detected across available audit history.",
+      "evidence": {
+        "scheduled_live_authorized": false
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_arbeitnow",
+      "check_name": "Source Health: arbeitnow",
+      "component": "source",
+      "source": "arbeitnow",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'arbeitnow' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "arbeitnow",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_ashby",
+      "check_name": "Source Health: ashby",
+      "component": "source",
+      "source": "ashby",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'ashby' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "ashby",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_greenhouse",
+      "check_name": "Source Health: greenhouse",
+      "component": "source",
+      "source": "greenhouse",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'greenhouse' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "greenhouse",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_himalayas",
+      "check_name": "Source Health: himalayas",
+      "component": "source",
+      "source": "himalayas",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'himalayas' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "himalayas",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_remotive",
+      "check_name": "Source Health: remotive",
+      "component": "source",
+      "source": "remotive",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'remotive' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "remotive",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_lever",
+      "check_name": "Source Health: lever",
+      "component": "source",
+      "source": "lever",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'lever' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "lever",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_smartrecruiters",
+      "check_name": "Source Health: smartrecruiters",
+      "component": "source",
+      "source": "smartrecruiters",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'smartrecruiters' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "smartrecruiters",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_source_health_breezy",
+      "check_name": "Source Health: breezy",
+      "component": "source",
+      "source": "breezy",
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:19.711010Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Source 'breezy' is a verified operational adapter. (Current status: inactive/unscheduled; no live executions in current window).",
+      "evidence": {
+        "source": "breezy",
+        "adapter_verified": true,
+        "state": "inactive_unscheduled"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_api_liveness",
+      "check_name": "FastAPI Liveness Probe (/health/live)",
+      "component": "api",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:22.023218Z",
+      "status": "NOT_APPLICABLE",
+      "severity": "INFO",
+      "message": "FastAPI process not running locally at http://127.0.0.1:8000 (offline evaluation profile).",
+      "evidence": {
+        "endpoint": "http://127.0.0.1:8000/health/live",
+        "error": "ConnectTimeout"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_dashboard_availability",
+      "check_name": "Streamlit Dashboard Availability",
+      "component": "dashboard",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:24.806309Z",
+      "status": "NOT_APPLICABLE",
+      "severity": "INFO",
+      "message": "Streamlit application not running locally at http://127.0.0.1:8501 (offline evaluation profile).",
+      "evidence": {
+        "endpoint": "http://127.0.0.1:8501/_stcore/health",
+        "error": "ConnectTimeout"
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_finops_zero_paid_athena",
+      "check_name": "Zero Paid Athena Query Guard",
+      "component": "finops",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:24.808328Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Zero paid Athena queries executed ($0.00 cloud scan spend). All interactive analytics run on DuckDB or precompiled Gold Parquet.",
+      "evidence": {
+        "paid_athena_queries": 0,
+        "athena_scan_bytes": 0,
+        "athena_cost_usd": 0.0
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_finops_s3_growth",
+      "check_name": "S3 Storage Growth Anomaly",
+      "component": "finops",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:24.808328Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "S3 storage footprint is normal (14.52 MB, 289 objects, estimated storage: $0.00033/mo).",
+      "evidence": {
+        "storage_mb": 14.52,
+        "object_count": 289,
+        "estimated_monthly_storage_cost_usd": 0.000326,
+        "pct_growth_vs_baseline": 0.0
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    },
+    {
+      "check_id": "check_finops_budget_safety",
+      "check_name": "FinOps Ingestion Cadence Guardrail",
+      "component": "finops",
+      "source": null,
+      "environment": "local_offline",
+      "observed_at": "2026-11-02T16:51:24.808328Z",
+      "status": "HEALTHY",
+      "severity": "INFO",
+      "message": "Scheduled live ingestion is disarmed. Monthly infrastructure burn rate remains at baseline storage (< $0.05 USD / month).",
+      "evidence": {
+        "scheduled_live_disarmed": true,
+        "estimated_monthly_burn_rate_usd": 0.01,
+        "user_budget_max_inr": 500
+      },
+      "generation_id": null,
+      "run_id": null,
+      "duration_ms": null,
+      "recommended_action": null
+    }
+  ],
+  "active_alerts": [],
+  "resolved_alerts": [],
+  "metadata": {
+    "environment": "offline",
+    "read_only": true,
+    "zero_athena_queries": true,
+    "zero_cloud_mutations": true
+  }
+}
