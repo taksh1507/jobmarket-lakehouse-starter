@@ -171,7 +171,15 @@ class PipelineOrchestrator:
             # -----------------------------------------------------------------
             # Stage 8: Reporting & Telemetry
             # -----------------------------------------------------------------
-            report.status = "DRY_RUN_COMPLETED" if self.config.dry_run else "SUCCESS"
+            failed_stages = [
+                s_name for s_name, s_rec in report.stages.items()
+                if s_rec.status == StageStatus.FAILED
+            ]
+            if failed_stages:
+                report.status = "FAILED"
+                report.error = f"Pipeline execution failed at stage(s): {', '.join(failed_stages)}"
+            else:
+                report.status = "DRY_RUN_COMPLETED" if self.config.dry_run else "SUCCESS"
 
         except Exception as e:
             logger.exception(f"Pipeline failed during execution: {e}")
@@ -239,12 +247,25 @@ class PipelineOrchestrator:
                     if res.status in ["SUCCESS", "PARTIAL"]:
                         successful_sources.append(source_name)
                         # Read saved payload into state for downstream processing
-                        if res.bronze_location and Path(res.bronze_location).exists():
-                            with open(res.bronze_location, "r", encoding="utf-8") as f:
-                                payload = json.load(f)
-                                if self.config.max_records_per_source and isinstance(payload, list):
-                                    payload = payload[:self.config.max_records_per_source]
-                                raw_payloads[source_name] = payload
+                        if res.bronze_location:
+                            if res.bronze_location.startswith("s3://"):
+                                raw_data = self.storage.download_raw(res.bronze_location)
+                            elif Path(res.bronze_location).exists():
+                                with open(res.bronze_location, "r", encoding="utf-8") as f:
+                                    raw_data = json.load(f)
+                            else:
+                                raw_data = []
+
+                            if isinstance(raw_data, dict) and "data" in raw_data:
+                                payload = raw_data["data"]
+                            elif isinstance(raw_data, list):
+                                payload = raw_data
+                            else:
+                                payload = [raw_data] if raw_data else []
+
+                            if self.config.max_records_per_source and isinstance(payload, list):
+                                payload = payload[:self.config.max_records_per_source]
+                            raw_payloads[source_name] = payload
                         else:
                             raw_payloads[source_name] = []
                         total_raw += len(raw_payloads[source_name])
@@ -337,6 +358,9 @@ class PipelineOrchestrator:
 
         self.checkpoint_manager.save_checkpoint(report, state)
 
+        if rec.status == StageStatus.FAILED:
+            raise ValueError(f"Input validation stage failed: 0 valid records found across sources {list(raw_payloads.keys())}.")
+
     def _run_stage_silver_transformation(
         self,
         report: PipelineRunReport,
@@ -369,7 +393,10 @@ class PipelineOrchestrator:
         pipeline = LakehouseETLPipeline(
             s3_bucket=target_bucket,
             aws_profile=self.config.aws_profile or settings.aws_profile,
-            local_base_dir=str(self.base_dir)
+            local_base_dir=str(self.base_dir),
+            storage_mode=self.config.storage_type,
+            sync_catalog=self.config.sync_catalog,
+            glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse")
         )
 
         res = pipeline.run_pipeline(source_data=raw_payloads if raw_payloads else None)
@@ -474,7 +501,19 @@ class PipelineOrchestrator:
             quality_records=quality_records
         )
 
-        pipeline = LakehouseETLPipeline(local_base_dir=str(self.base_dir))
+        target_bucket = (
+            self._resolve_s3_bucket()
+            if self.config.storage_type.lower() == "s3"
+            else (self.config.bucket_name or settings.s3_lakehouse_bucket or "local")
+        )
+        pipeline = LakehouseETLPipeline(
+            s3_bucket=target_bucket,
+            aws_profile=self.config.aws_profile or settings.aws_profile,
+            local_base_dir=str(self.base_dir),
+            storage_mode=self.config.storage_type,
+            sync_catalog=self.config.sync_catalog,
+            glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse")
+        )
         for gold_name, records in gold_datasets.items():
             pipeline._write_gold_dataset(gold_name, records)
 
@@ -509,11 +548,42 @@ class PipelineOrchestrator:
             self.checkpoint_manager.save_checkpoint(report, state)
             return
 
-        # Catalog sync logic (when explicitly enabled for Stage 4.2+)
-        rec.completed_at = datetime.now(timezone.utc)
-        rec.duration_seconds = round(time.time() - t_start, 3)
-        rec.status = StageStatus.SUCCESS
-        self.checkpoint_manager.save_checkpoint(report, state)
+        if self.config.storage_type.lower() == "s3":
+            target_bucket = self._resolve_s3_bucket()
+            pipeline = LakehouseETLPipeline(
+                s3_bucket=target_bucket,
+                aws_profile=self.config.aws_profile or settings.aws_profile,
+                local_base_dir=str(self.base_dir),
+                storage_mode="s3",
+                sync_catalog=True,
+                glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse")
+            )
+            cat = pipeline._get_glue_catalog()
+            synced_snapshots = {}
+            for tbl in ["silver_job_postings", "silver_job_skills", "silver_ingestion_runs", "silver_data_quality"]:
+                ident = (pipeline.glue_database, tbl)
+                if not cat.table_exists(ident):
+                    rec.status = StageStatus.FAILED
+                    raise RuntimeError(f"Glue Iceberg table {ident} missing after sync!")
+                ice_t = cat.load_table(ident)
+                snap = ice_t.current_snapshot()
+                snap_id = str(snap.snapshot_id) if snap else "none"
+                synced_snapshots[tbl] = snap_id
+                report.metrics.iceberg_snapshots[tbl] = snap_id
+
+            rec.completed_at = datetime.now(timezone.utc)
+            rec.duration_seconds = round(time.time() - t_start, 3)
+            rec.status = StageStatus.SUCCESS
+            rec.metadata = {
+                "synced_tables": list(synced_snapshots.keys()),
+                "snapshots": synced_snapshots
+            }
+            self.checkpoint_manager.save_checkpoint(report, state)
+        else:
+            rec.completed_at = datetime.now(timezone.utc)
+            rec.duration_seconds = round(time.time() - t_start, 3)
+            rec.status = StageStatus.SUCCESS
+            self.checkpoint_manager.save_checkpoint(report, state)
 
     def _record_final_summary(self, report: PipelineRunReport, t0: float):
         """Finalize reporting metrics and save audit artifact."""

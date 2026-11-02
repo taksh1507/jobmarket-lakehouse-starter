@@ -2,6 +2,7 @@
 Unit tests for Pipeline Orchestration, Checkpointing, and Gatekeeping.
 """
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import pytest
 
@@ -319,4 +320,114 @@ async def test_cli_orchestrate_bucket_propagation(monkeypatch):
     assert captured_cfg.bucket_name == "cli-propagated-bucket"
     assert captured_cfg.storage_type == "s3"
     assert captured_cfg.max_records_per_source == 20
+
+
+@pytest.mark.asyncio
+async def test_pipeline_fails_when_silver_iceberg_commit_fails(temp_dirs, monkeypatch):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    cfg = PipelineRunConfig(
+        run_id="test_iceberg_fail_run",
+        sources=["greenhouse"],
+        dry_run=False
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    # Mock ingestion to provide raw data
+    raw_file = base_dir / "bronze" / "greenhouse" / "test.json"
+    raw_file.parent.mkdir(parents=True, exist_ok=True)
+    raw_file.write_text(json.dumps([{"id": "job_1", "title": "Software Engineer"}]))
+
+    async def mock_ingest(self, adapter, **kwargs):
+        from jobmarket.ingestion.engine import IngestionResult
+        return IngestionResult(source="greenhouse", run_id="test_run", record_count=1, status="SUCCESS", bronze_location=str(raw_file))
+
+    def mock_run_pipeline(self, source_data=None):
+        raise RuntimeError("Simulated Iceberg Catalog Commit Failure")
+
+    monkeypatch.setattr("jobmarket.ingestion.engine.IngestionEngine.ingest_source", mock_ingest)
+    monkeypatch.setattr("jobmarket.spark.pipeline.LakehouseETLPipeline.run_pipeline", mock_run_pipeline)
+
+    report = await orch.execute()
+    assert report.status == "FAILED"
+    assert "Simulated Iceberg Catalog Commit Failure" in str(report.error)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_fails_when_gold_publication_fails(temp_dirs, monkeypatch):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    cfg = PipelineRunConfig(
+        run_id="test_gold_fail_run",
+        sources=["greenhouse"],
+        dry_run=False
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    # Mock ingestion to provide raw data
+    raw_file = base_dir / "bronze" / "greenhouse" / "test.json"
+    raw_file.parent.mkdir(parents=True, exist_ok=True)
+    raw_file.write_text(json.dumps([{"id": "job_1", "title": "Software Engineer"}]))
+
+    async def mock_ingest(self, adapter, **kwargs):
+        from jobmarket.ingestion.engine import IngestionResult
+        return IngestionResult(source="greenhouse", run_id="test_run", record_count=1, status="SUCCESS", bronze_location=str(raw_file))
+
+    def mock_run_pipeline(self, source_data=None):
+        return {
+            "unique_silver_records": 1,
+            "duplicate_records": 0,
+            "skills_records": 1,
+            "iceberg_tables_created": ["silver_job_postings"]
+        }
+
+    def mock_write_gold(self, dataset_name, records):
+        raise RuntimeError("Simulated Gold Mart Publication Failure")
+
+    monkeypatch.setattr("jobmarket.ingestion.engine.IngestionEngine.ingest_source", mock_ingest)
+    monkeypatch.setattr("jobmarket.spark.pipeline.LakehouseETLPipeline.run_pipeline", mock_run_pipeline)
+    monkeypatch.setattr("jobmarket.spark.pipeline.LakehouseETLPipeline._write_gold_dataset", mock_write_gold)
+
+    report = await orch.execute()
+    assert report.status == "FAILED"
+    assert "Simulated Gold Mart Publication Failure" in str(report.error)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_cannot_report_success_on_empty_input_validation(temp_dirs, monkeypatch):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    cfg = PipelineRunConfig(
+        run_id="test_empty_val_run",
+        sources=["greenhouse"],
+        dry_run=False
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    # Ingestion returns 0 records
+    async def mock_ingest(self, adapter, **kwargs):
+        from jobmarket.ingestion.engine import IngestionResult
+        return IngestionResult(source="greenhouse", run_id="test_run", record_count=0, status="SUCCESS", bronze_location=None)
+
+    monkeypatch.setattr("jobmarket.ingestion.engine.IngestionEngine.ingest_source", mock_ingest)
+
+    report = await orch.execute()
+    assert report.status == "FAILED"
+    assert "Input validation stage failed" in str(report.error)
+
 

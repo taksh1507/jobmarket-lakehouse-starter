@@ -116,19 +116,54 @@ class LakehouseETLPipeline:
 
     def __init__(
         self,
-        s3_bucket: str = "jobmarket-lakehouse-dev-3ef1081d",
-        aws_profile: str = "jobmarket",
-        local_base_dir: str = "data"
+        s3_bucket: Optional[str] = "jobmarket-lakehouse-dev-3ef1081d",
+        aws_profile: Optional[str] = "jobmarket",
+        local_base_dir: str = "data",
+        storage_mode: str = "local",
+        sync_catalog: bool = False,
+        glue_database: str = "jobmarket_lakehouse"
     ):
         self.s3_bucket = s3_bucket
         self.aws_profile = aws_profile
         self.base_dir = Path(local_base_dir)
+        self.storage_mode = storage_mode.lower()
+        self.sync_catalog = sync_catalog
+        self.glue_database = glue_database
         self.silver_iceberg_dir = self.base_dir / "silver" / "iceberg"
         self.gold_dir = self.base_dir / "gold"
+        self._s3_client = None
+        self._glue_catalog = None
 
         # Ensure directories exist
         self.silver_iceberg_dir.mkdir(parents=True, exist_ok=True)
         self.gold_dir.mkdir(parents=True, exist_ok=True)
+
+    def _get_s3_client(self):
+        """Create or return an authorized S3 client."""
+        if self._s3_client is not None:
+            return self._s3_client
+        try:
+            if self.aws_profile and self.aws_profile in boto3.Session().available_profiles:
+                session = boto3.Session(profile_name=self.aws_profile, region_name="us-east-1")
+            else:
+                session = boto3.Session(region_name="us-east-1")
+        except Exception:
+            session = boto3.Session(region_name="us-east-1")
+        self._s3_client = session.client("s3")
+        return self._s3_client
+
+    def _get_glue_catalog(self):
+        """Create or return a PyIceberg GlueCatalog for AWS Glue Data Catalog."""
+        if self._glue_catalog is not None:
+            return self._glue_catalog
+        from pyiceberg.catalog.glue import GlueCatalog
+        props = {
+            "warehouse": f"s3://{self.s3_bucket}/silver/iceberg"
+        }
+        if self.aws_profile and self.aws_profile in boto3.Session().available_profiles:
+            props["profile_name"] = self.aws_profile
+        self._glue_catalog = GlueCatalog("glue", **props)
+        return self._glue_catalog
 
     def fetch_all_bronze_from_s3(self) -> Dict[str, List[Dict[str, Any]]]:
         """Fetch all Bronze JSON payloads from S3 partitioned paths."""
@@ -302,6 +337,19 @@ class LakehouseETLPipeline:
 
     def _load_existing_records(self, table_name: str) -> List[Dict[str, Any]]:
         """Load current snapshot records from existing Silver Iceberg table if present."""
+        if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
+            try:
+                cat = self._get_glue_catalog()
+                ident = (self.glue_database, table_name)
+                if cat.table_exists(ident):
+                    ice_tbl = cat.load_table(ident)
+                    arrow_tbl = ice_tbl.scan().to_arrow()
+                    logger.info(f"Loaded {len(arrow_tbl)} existing records from Glue Iceberg table: {table_name}")
+                    return arrow_tbl.to_pylist()
+            except Exception as e:
+                logger.warning(f"Could not load existing S3 Iceberg records from Glue for {table_name}: {e}")
+
+        # Local fallback
         table_dir = self.silver_iceberg_dir / table_name
         parquet_files = sorted((table_dir / "data").glob("*.parquet"))
         if not parquet_files:
@@ -366,12 +414,44 @@ class LakehouseETLPipeline:
                 catalog.drop_table(ident)
             iceberg_tbl = catalog.create_table(ident, schema=arrow_table.schema)
             iceberg_tbl.append(arrow_table)
-            logger.info(f"Registered genuine Iceberg table with snapshots and manifests: {table_name}")
+            logger.info(f"Registered genuine Iceberg table in local catalog: {table_name}")
         except Exception as e:
-            logger.debug(f"Catalog registration note for {table_name}: {e}")
+            logger.debug(f"Local catalog registration note for {table_name}: {e}")
+
+        # Cloud Glue Catalog commit when storage_mode is s3 and sync_catalog is True
+        if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
+            try:
+                cat = self._get_glue_catalog()
+                ident = (self.glue_database, table_name)
+                if cat.table_exists(ident):
+                    ice_tbl = cat.load_table(ident)
+                    # Schema evolution check
+                    existing_cols = {f.name for f in ice_tbl.schema().fields}
+                    missing_cols = [f for f in arrow_table.schema if f.name not in existing_cols]
+                    if missing_cols:
+                        from pyiceberg.types import StringType, DoubleType
+                        with ice_tbl.update_schema() as update:
+                            for f in missing_cols:
+                                col_type = DoubleType() if "double" in str(f.type).lower() or "float" in str(f.type).lower() else StringType()
+                                update.add_column(f.name, col_type)
+                        ice_tbl.refresh()
+                    ice_tbl.overwrite(arrow_table)
+                else:
+                    ice_tbl = cat.create_table(ident, schema=arrow_table.schema)
+                    ice_tbl.append(arrow_table)
+
+                snap = ice_tbl.current_snapshot()
+                logger.info(
+                    f"Committed Iceberg table to Glue: {table_name} "
+                    f"(snapshot={snap.snapshot_id if snap else 'none'}, "
+                    f"metadata={ice_tbl.metadata_location})"
+                )
+            except Exception as e:
+                logger.error(f"Failed to commit Iceberg table {table_name} to Glue Catalog: {e}")
+                raise
 
     def _write_gold_dataset(self, dataset_name: str, records: List[Dict[str, Any]]):
-        """Write Gold analytical dataset as Parquet and JSON."""
+        """Write Gold analytical dataset as Parquet and JSON, uploading to S3 if sync_catalog enabled."""
         target_parquet = self.gold_dir / f"{dataset_name}.parquet"
         target_json = self.gold_dir / f"{dataset_name}.json"
 
@@ -384,3 +464,19 @@ class LakehouseETLPipeline:
         else:
             empty_table = pa.table({"placeholder": pa.array([], type=pa.string())})
             pq.write_table(empty_table, target_parquet, compression="zstd")
+
+        # Upload to S3 if storage_mode is s3 and sync_catalog is True
+        if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
+            try:
+                s3_client = self._get_s3_client()
+                s3_key = f"gold/{dataset_name}/{dataset_name}.parquet"
+                s3_client.put_object(
+                    Bucket=self.s3_bucket,
+                    Key=s3_key,
+                    Body=target_parquet.read_bytes(),
+                    ContentType="application/octet-stream"
+                )
+                logger.info(f"Published Gold dataset to S3: s3://{self.s3_bucket}/{s3_key}")
+            except Exception as e:
+                logger.error(f"Failed to upload Gold dataset {dataset_name} to S3: {e}")
+                raise

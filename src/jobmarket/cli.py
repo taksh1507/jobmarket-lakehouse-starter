@@ -251,6 +251,7 @@ async def run_orchestrate(
     profile: str = "jobmarket",
     region: str = "us-east-1",
     dry_run: bool = False,
+    sync_catalog: bool = False,
     resume_run_id: Optional[str] = None,
     timeout: float = 60.0,
     max_retries: int = 3,
@@ -292,6 +293,7 @@ async def run_orchestrate(
         aws_profile=profile,
         aws_region=region,
         dry_run=dry_run,
+        sync_catalog=sync_catalog,
         timeout_seconds=timeout,
         max_retries=max_retries,
         quality_score_threshold=threshold,
@@ -366,6 +368,7 @@ def main():
     orch_parser.add_argument("--max-retries", type=int, default=3, help="Max retry attempts for transient errors")
     orch_parser.add_argument("--threshold", type=float, default=75.0, help="Minimum data quality score threshold")
     orch_parser.add_argument("--max-records", type=int, help="Maximum number of records to ingest per source")
+    orch_parser.add_argument("--sync-catalog", action="store_true", help="Synchronize Silver Iceberg and Gold tables to AWS Glue Catalog")
 
     args = parser.parse_args()
 
@@ -426,7 +429,8 @@ def main():
             timeout=args.timeout,
             max_retries=args.max_retries,
             threshold=args.threshold,
-            max_records=getattr(args, "max_records", None)
+            max_records=getattr(args, "max_records", None),
+            sync_catalog=getattr(args, "sync_catalog", False)
         ))
         sys.exit(exit_code)
 
