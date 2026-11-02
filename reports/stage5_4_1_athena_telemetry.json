@@ -1,0 +1,980 @@
+{
+  "total_submitted": 17,
+  "total_passed": 17,
+  "total_failed": 0,
+  "total_scanned_bytes": 147610,
+  "total_billable_bytes": 178257920,
+  "total_estimated_cost_usd": 0.000811,
+  "queries": [
+    {
+      "query_number": 1,
+      "query_name": "00_smoke_test",
+      "sql_file": "internal_inline",
+      "sha256": "67a43dde433f37a92df6d6b4ba2c60dd8e8a954eeb65c3f8eb8a0a4688c3568f",
+      "query_execution_id": "141cb7fd-6abd-4158-bc44-9608b6ff36b6",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:31:38Z",
+      "completion_time": "2026-11-02T09:31:40Z",
+      "duration_seconds": 1.73,
+      "engine_execution_ms": 929,
+      "data_scanned_bytes": 0,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 1,
+      "columns": [
+        "total_postings"
+      ],
+      "sample_rows": [
+        [
+          "437"
+        ]
+      ],
+      "expected_result": "Single row with total_postings = 437",
+      "actual_result": "total_postings = 437",
+      "validation_outcome": "PASS"
+    },
+    {
+      "query_number": 2,
+      "query_name": "01_total_active_jobs_by_source",
+      "sql_file": "infrastructure/sql/athena/01_total_active_jobs_by_source.sql",
+      "sha256": "05aa7bfcb16c3735f30d4683ec6c50a6b7d19879305fe2095356f5564acc2a9b",
+      "query_execution_id": "accc3a18-a148-40da-b069-f6e22a8a60d5",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:20.373757+00:00",
+      "completion_time": "2026-11-02T09:32:22.097196+00:00",
+      "duration_seconds": 1.72,
+      "engine_execution_ms": 960,
+      "data_scanned_bytes": 4631,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 8,
+      "columns": [
+        "source",
+        "total_observed_postings",
+        "source_confirmed_active",
+        "unique_companies",
+        "market_share_pct",
+        "earliest_observed",
+        "latest_observed"
+      ],
+      "sample_rows": [
+        [
+          "arbeitnow",
+          "300",
+          "0",
+          "173",
+          "68.65",
+          "2026-10-30 06:31:15.000000 UTC",
+          "2026-11-01 09:55:15.000000 UTC"
+        ],
+        [
+          "ashby",
+          "74",
+          "0",
+          "1",
+          "16.93",
+          "2024-03-04 14:29:08.532000 UTC",
+          "2026-10-31 00:23:41.843000 UTC"
+        ],
+        [
+          "himalayas",
+          "19",
+          "0",
+          "16",
+          "4.35",
+          "2026-10-15 18:09:30.000000 UTC",
+          "2026-11-01 11:41:52.000000 UTC"
+        ],
+        [
+          "greenhouse",
+          "19",
+          "0",
+          "1",
+          "4.35",
+          "2026-11-01 13:14:30.450041 UTC",
+          "2026-11-01 13:14:30.450041 UTC"
+        ],
+        [
+          "remotive",
+          "12",
+          "0",
+          "9",
+          "2.75",
+          "2026-10-02 13:30:06.000000 UTC",
+          "2026-10-29 18:22:41.000000 UTC"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 8 rows"
+    },
+    {
+      "query_number": 3,
+      "query_name": "02_daily_hiring_velocity",
+      "sql_file": "infrastructure/sql/athena/02_daily_hiring_velocity.sql",
+      "sha256": "9420fbecab4d8e3a512e7e4de290b1155db46641d097fa805d5cd01bb5a515e8",
+      "query_execution_id": "e8485a2d-e0ca-4cb8-8597-6808d9a9ca02",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:22.486267+00:00",
+      "completion_time": "2026-11-02T09:32:24.491732+00:00",
+      "duration_seconds": 2.01,
+      "engine_execution_ms": 1002,
+      "data_scanned_bytes": 4462,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 61,
+      "columns": [
+        "posting_day",
+        "total_postings",
+        "unique_employers",
+        "remote_postings",
+        "remote_pct",
+        "previous_day_postings",
+        "dod_growth_pct"
+      ],
+      "sample_rows": [
+        [
+          "2026-11-01 00:00:00.000000 UTC",
+          "196",
+          "96",
+          "12",
+          "6.12",
+          "86",
+          "127.91"
+        ],
+        [
+          "2026-10-31 00:00:00.000000 UTC",
+          "86",
+          "55",
+          "8",
+          "9.3",
+          "52",
+          "65.38"
+        ],
+        [
+          "2026-10-30 00:00:00.000000 UTC",
+          "52",
+          "40",
+          "4",
+          "7.69",
+          "3",
+          "1633.33"
+        ],
+        [
+          "2026-10-29 00:00:00.000000 UTC",
+          "3",
+          "3",
+          "3",
+          "100.0",
+          "3",
+          "0.0"
+        ],
+        [
+          "2026-10-28 00:00:00.000000 UTC",
+          "3",
+          "2",
+          "2",
+          "66.67",
+          "4",
+          "-25.0"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 61 rows"
+    },
+    {
+      "query_number": 4,
+      "query_name": "03_top_hiring_companies",
+      "sql_file": "infrastructure/sql/athena/03_top_hiring_companies.sql",
+      "sha256": "cffd2a34081247fd7f39cb3f7db192dfa6abf8911d95f24dce67a9f6b93fccca",
+      "query_execution_id": "b088ad3b-0ea4-4de2-b2b4-13e484bf1b58",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:25.070290+00:00",
+      "completion_time": "2026-11-02T09:32:26.332337+00:00",
+      "duration_seconds": 1.26,
+      "engine_execution_ms": 830,
+      "data_scanned_bytes": 9855,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 30,
+      "columns": [
+        "company_name",
+        "total_openings",
+        "distinct_titles",
+        "remote_openings",
+        "remote_pct",
+        "provider_count",
+        "sourcing_channels"
+      ],
+      "sample_rows": [
+        [
+          "Ashby Employer",
+          "74",
+          "74",
+          "74",
+          "100.0",
+          "1",
+          "ashby"
+        ],
+        [
+          "Greenhouse",
+          "19",
+          "18",
+          "0",
+          "0.0",
+          "1",
+          "greenhouse"
+        ],
+        [
+          "Aircall",
+          "12",
+          "10",
+          "0",
+          "0.0",
+          "1",
+          "arbeitnow"
+        ],
+        [
+          "Ivcevidensia",
+          "11",
+          "8",
+          "0",
+          "0.0",
+          "1",
+          "arbeitnow"
+        ],
+        [
+          "Lever Employer",
+          "10",
+          "10",
+          "0",
+          "0.0",
+          "1",
+          "lever"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 30 rows"
+    },
+    {
+      "query_number": 5,
+      "query_name": "04_top_demanded_skills",
+      "sql_file": "infrastructure/sql/athena/04_top_demanded_skills.sql",
+      "sha256": "858bec720b817cee095dde44fe210c684896f504f83fc22a117c842d1a148732",
+      "query_execution_id": "05adfb87-19cb-478a-b93a-dec829f18258",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:26.646518+00:00",
+      "completion_time": "2026-11-02T09:32:28.628998+00:00",
+      "duration_seconds": 1.98,
+      "engine_execution_ms": 1183,
+      "data_scanned_bytes": 17566,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 25,
+      "columns": [
+        "skill_name",
+        "skill_category",
+        "demanding_postings_count",
+        "market_penetration_pct",
+        "hiring_companies_count"
+      ],
+      "sample_rows": [
+        [
+          "Go",
+          "Programming Languages",
+          "142",
+          "32.49",
+          "59"
+        ],
+        [
+          "Python",
+          "Programming Languages",
+          "61",
+          "13.96",
+          "44"
+        ],
+        [
+          "Snowflake",
+          "Big Data & Lakehouse",
+          "50",
+          "11.44",
+          "4"
+        ],
+        [
+          "TypeScript",
+          "Programming Languages",
+          "48",
+          "10.98",
+          "16"
+        ],
+        [
+          "CI/CD",
+          "Cloud & Infrastructure",
+          "43",
+          "9.84",
+          "16"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 25 rows"
+    },
+    {
+      "query_number": 6,
+      "query_name": "05_skills_by_category_breakdown",
+      "sql_file": "infrastructure/sql/athena/05_skills_by_category_breakdown.sql",
+      "sha256": "8bf85141274de528b17480c0d55563fc56f48e20857c013be46f0f82ddc5a677",
+      "query_execution_id": "95ffed72-0650-4b26-909a-57850c45ea97",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:28.961744+00:00",
+      "completion_time": "2026-11-02T09:32:30.307906+00:00",
+      "duration_seconds": 1.35,
+      "engine_execution_ms": 964,
+      "data_scanned_bytes": 5205,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 7,
+      "columns": [
+        "skill_category",
+        "distinct_skills_tracked",
+        "total_skill_mentions",
+        "category_share_pct"
+      ],
+      "sample_rows": [
+        [
+          "General Technical",
+          "293",
+          "541",
+          "41.55"
+        ],
+        [
+          "Programming Languages",
+          "11",
+          "379",
+          "29.11"
+        ],
+        [
+          "Cloud & Infrastructure",
+          "12",
+          "169",
+          "12.98"
+        ],
+        [
+          "Big Data & Lakehouse",
+          "13",
+          "99",
+          "7.6"
+        ],
+        [
+          "Databases & Storage",
+          "9",
+          "71",
+          "5.45"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 7 rows"
+    },
+    {
+      "query_number": 7,
+      "query_name": "06_remote_work_adoption",
+      "sql_file": "infrastructure/sql/athena/06_remote_work_adoption.sql",
+      "sha256": "4db7bfc7e78af052a86b61d3c50cca30ce9ad93f60a22296e5d3eb63da1a6db5",
+      "query_execution_id": "52392c95-53ff-48be-a5d6-1c5e6559a441",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:30.629586+00:00",
+      "completion_time": "2026-11-02T09:32:32.630048+00:00",
+      "duration_seconds": 2.0,
+      "engine_execution_ms": 1045,
+      "data_scanned_bytes": 2472,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 2,
+      "columns": [
+        "workplace_type",
+        "total_postings",
+        "companies_offering",
+        "pct_of_market"
+      ],
+      "sample_rows": [
+        [
+          "UNSPECIFIED",
+          "322",
+          "170",
+          "73.68"
+        ],
+        [
+          "REMOTE",
+          "115",
+          "34",
+          "26.32"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 2 rows"
+    },
+    {
+      "query_number": 8,
+      "query_name": "07_salary_benchmarks_by_seniority",
+      "sql_file": "infrastructure/sql/athena/07_salary_benchmarks_by_seniority.sql",
+      "sha256": "41918795fc663daeab12238a284a5d76401d8605d2acf277b5ff7d45d740db22",
+      "query_execution_id": "7a4743c6-1483-48ea-85dc-0a1d2bd2c437",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:32.961184+00:00",
+      "completion_time": "2026-11-02T09:32:34.221677+00:00",
+      "duration_seconds": 1.26,
+      "engine_execution_ms": 866,
+      "data_scanned_bytes": 272,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 6,
+      "columns": [
+        "experience_level",
+        "currency",
+        "reported_salary_sample_size",
+        "avg_base_salary_min",
+        "avg_base_salary_max",
+        "median_salary_max",
+        "p75_salary_max",
+        "p90_salary_max"
+      ],
+      "sample_rows": [
+        [
+          "EXECUTIVE",
+          "EUR",
+          "1",
+          "140000.0",
+          "180000.0",
+          "180000.0",
+          "180000.0",
+          "180000.0"
+        ],
+        [
+          "UNSPECIFIED",
+          "USD",
+          "4",
+          "378000.0",
+          "525000.0",
+          "185000.0",
+          "1820000.0",
+          "1820000.0"
+        ],
+        [
+          "EXECUTIVE",
+          "USD",
+          "1",
+          "201000.0",
+          "251000.0",
+          "251000.0",
+          "251000.0",
+          "251000.0"
+        ],
+        [
+          "LEAD",
+          "USD",
+          "6",
+          "85667.0",
+          "128500.0",
+          "175000.0",
+          "175000.0",
+          "200000.0"
+        ],
+        [
+          "MID",
+          "USD",
+          "5",
+          "87480.0",
+          "100904.0",
+          "87000.0",
+          "118000.0",
+          "208000.0"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 6 rows"
+    },
+    {
+      "query_number": 9,
+      "query_name": "08_highest_paying_tech_skills",
+      "sql_file": "infrastructure/sql/athena/08_highest_paying_tech_skills.sql",
+      "sha256": "c464a1ab89b42176cb9c3c3d3986a9bf1a4ebaf2f01c7e1b3edf4ff8ef798947",
+      "query_execution_id": "015293e6-8452-4d10-a659-3992a58b48b8",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:34.559943+00:00",
+      "completion_time": "2026-11-02T09:32:38.296342+00:00",
+      "duration_seconds": 3.74,
+      "engine_execution_ms": 3337,
+      "data_scanned_bytes": 24449,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 20,
+      "columns": [
+        "skill_name",
+        "skill_category",
+        "currency",
+        "sample_postings",
+        "avg_max_salary",
+        "median_salary"
+      ],
+      "sample_rows": [
+        [
+          "Inside Sales",
+          "General Technical",
+          "USD",
+          "1",
+          "1820000.0",
+          "1820000.0"
+        ],
+        [
+          "financial services",
+          "General Technical",
+          "USD",
+          "1",
+          "1820000.0",
+          "1820000.0"
+        ],
+        [
+          "CRM",
+          "General Technical",
+          "USD",
+          "1",
+          "1820000.0",
+          "1820000.0"
+        ],
+        [
+          "google sheets",
+          "General Technical",
+          "USD",
+          "2",
+          "927500.0",
+          "1820000.0"
+        ],
+        [
+          "kubernetes",
+          "General Technical",
+          "USD",
+          "1",
+          "200000.0",
+          "200000.0"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 20 rows"
+    },
+    {
+      "query_number": 10,
+      "query_name": "09_geographic_hub_distribution",
+      "sql_file": "infrastructure/sql/athena/09_geographic_hub_distribution.sql",
+      "sha256": "a0b8df38438c2c91107cc7ac76c92d62a5cc2d543c49a509a1b58ef19a2242fe",
+      "query_execution_id": "561edece-7cfa-4aa8-b2fc-e21dbc2b0552",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:38.607825+00:00",
+      "completion_time": "2026-11-02T09:32:41.344515+00:00",
+      "duration_seconds": 2.74,
+      "engine_execution_ms": 2035,
+      "data_scanned_bytes": 4581,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 25,
+      "columns": [
+        "location",
+        "total_postings",
+        "hiring_companies",
+        "pct_of_all_postings"
+      ],
+      "sample_rows": [
+        [
+          "Remote - US",
+          "39",
+          "1",
+          "8.92"
+        ],
+        [
+          "Remote",
+          "32",
+          "27",
+          "7.32"
+        ],
+        [
+          "London",
+          "17",
+          "16",
+          "3.89"
+        ],
+        [
+          "Z\u00fcrich",
+          "16",
+          "9",
+          "3.66"
+        ],
+        [
+          "Berlin",
+          "16",
+          "10",
+          "3.66"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 25 rows"
+    },
+    {
+      "query_number": 11,
+      "query_name": "10_experience_level_demand",
+      "sql_file": "infrastructure/sql/athena/10_experience_level_demand.sql",
+      "sha256": "8f72aa91f31d5d2508c36b0d55b7713cf5902c99ebb2e0a004a83b1b0dcbfcc6",
+      "query_execution_id": "df919288-1bef-4392-b1b2-d06792c59126",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:41.712324+00:00",
+      "completion_time": "2026-11-02T09:32:43.723886+00:00",
+      "duration_seconds": 2.01,
+      "engine_execution_ms": 1306,
+      "data_scanned_bytes": 441,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 6,
+      "columns": [
+        "seniority_level",
+        "openings_count",
+        "share_pct",
+        "remote_openings"
+      ],
+      "sample_rows": [
+        [
+          "UNSPECIFIED",
+          "163",
+          "37.3",
+          "31"
+        ],
+        [
+          "LEAD",
+          "116",
+          "26.54",
+          "46"
+        ],
+        [
+          "SENIOR",
+          "97",
+          "22.2",
+          "18"
+        ],
+        [
+          "EXECUTIVE",
+          "32",
+          "7.32",
+          "7"
+        ],
+        [
+          "MID",
+          "15",
+          "3.43",
+          "13"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 6 rows"
+    },
+    {
+      "query_number": 12,
+      "query_name": "11_operational_source_reliability",
+      "sql_file": "infrastructure/sql/athena/11_operational_source_reliability.sql",
+      "sha256": "c9fa190103c64dd72b20e2ebb04097b2ef9d14565757337f968b3f8ce00baadd",
+      "query_execution_id": "e04e7af1-b3df-4c01-bdec-2247b54b6dce",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:44.047152+00:00",
+      "completion_time": "2026-11-02T09:32:47.522234+00:00",
+      "duration_seconds": 3.48,
+      "engine_execution_ms": 2945,
+      "data_scanned_bytes": 752,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 1,
+      "columns": [
+        "source",
+        "total_pipeline_runs",
+        "successful_runs",
+        "success_rate_pct",
+        "total_raw_records_received",
+        "total_valid_records_promoted",
+        "total_quarantined_records",
+        "avg_duration_sec",
+        "last_successful_run"
+      ],
+      "sample_rows": [
+        [
+          "arbeitnow",
+          "1",
+          "1",
+          "100.0",
+          "0",
+          "0",
+          "0",
+          "0.0",
+          "2026-11-02 08:51:03.860103 UTC"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 1 rows"
+    },
+    {
+      "query_number": 13,
+      "query_name": "12_data_quality_audit_summary",
+      "sql_file": "infrastructure/sql/athena/12_data_quality_audit_summary.sql",
+      "sha256": "a8f979e48e495dfb5db7976d1e456cd84e78847d252cb733fbe28dd262496c04",
+      "query_execution_id": "3a86c8ee-18ff-46b3-ae24-5a764d5fbb1d",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:47.856605+00:00",
+      "completion_time": "2026-11-02T09:32:49.836828+00:00",
+      "duration_seconds": 1.98,
+      "engine_execution_ms": 1279,
+      "data_scanned_bytes": 710,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 1,
+      "columns": [
+        "source",
+        "audit_day",
+        "avg_quality_score",
+        "avg_missing_salary_pct",
+        "avg_missing_skills_pct",
+        "total_duplicates_detected",
+        "sla_pass_pct"
+      ],
+      "sample_rows": [
+        [
+          "arbeitnow",
+          "2026-11-02 00:00:00.000000 UTC",
+          "100.0",
+          "0.0",
+          "0.0",
+          "0",
+          "100.0"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 1 rows"
+    },
+    {
+      "query_number": 14,
+      "query_name": "13_deduplication_audit",
+      "sql_file": "infrastructure/sql/athena/13_deduplication_audit.sql",
+      "sha256": "b2638634719efba6b6f8406e4efb15eb9c6ee9f5ed6c0ae6c367d5e0efd09222",
+      "query_execution_id": "f79bcf13-535d-402e-8c10-9edba6c8b503",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:50.189050+00:00",
+      "completion_time": "2026-11-02T09:32:52.179717+00:00",
+      "duration_seconds": 1.99,
+      "engine_execution_ms": 1225,
+      "data_scanned_bytes": 26681,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 0,
+      "columns": [
+        "canonical_job_id",
+        "source",
+        "instance_count",
+        "distinct_hash_versions",
+        "first_collected_at",
+        "latest_collected_at"
+      ],
+      "sample_rows": [],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 0 rows"
+    },
+    {
+      "query_number": 15,
+      "query_name": "14_frequently_paired_skills",
+      "sql_file": "infrastructure/sql/athena/14_frequently_paired_skills.sql",
+      "sha256": "bb3b7ad7c0ebb0eff22a9a77b9086dbb59672777630061f8ff3a066ba4f3ff1f",
+      "query_execution_id": "477ed1ff-f2c1-4405-8d0f-e53175d0dcd7",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:52.508433+00:00",
+      "completion_time": "2026-11-02T09:32:54.488808+00:00",
+      "duration_seconds": 1.98,
+      "engine_execution_ms": 1118,
+      "data_scanned_bytes": 40813,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 30,
+      "columns": [
+        "skill_a",
+        "skill_b",
+        "co_occurrence_count"
+      ],
+      "sample_rows": [
+        [
+          "CI/CD",
+          "TypeScript",
+          "26"
+        ],
+        [
+          "Redis",
+          "TypeScript",
+          "25"
+        ],
+        [
+          "CI/CD",
+          "Redis",
+          "24"
+        ],
+        [
+          "CI/CD",
+          "Snowflake",
+          "22"
+        ],
+        [
+          "Go",
+          "Python",
+          "22"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 30 rows"
+    },
+    {
+      "query_number": 16,
+      "query_name": "15_recent_fast_growing_companies",
+      "sql_file": "infrastructure/sql/athena/15_recent_fast_growing_companies.sql",
+      "sha256": "0437099448d897fd3b1dc562316a57a8bf9de21eff6665009f84c4a54148deb2",
+      "query_execution_id": "9590020c-c2c2-4eee-897e-f749cd9cdf1a",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:54.832762+00:00",
+      "completion_time": "2026-11-02T09:32:56.115660+00:00",
+      "duration_seconds": 1.28,
+      "engine_execution_ms": 894,
+      "data_scanned_bytes": 2915,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 20,
+      "columns": [
+        "company_name",
+        "new_postings_7d",
+        "remote_roles",
+        "sources"
+      ],
+      "sample_rows": [
+        [
+          "Ashby Employer",
+          "74",
+          "74",
+          "ashby"
+        ],
+        [
+          "Greenhouse",
+          "19",
+          "0",
+          "greenhouse"
+        ],
+        [
+          "Aircall",
+          "12",
+          "0",
+          "arbeitnow"
+        ],
+        [
+          "Ivcevidensia",
+          "11",
+          "0",
+          "arbeitnow"
+        ],
+        [
+          "Lever Employer",
+          "10",
+          "0",
+          "lever"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 20 rows"
+    },
+    {
+      "query_number": 17,
+      "query_name": "16_partition_pruned_recent_jobs",
+      "sql_file": "infrastructure/sql/athena/16_partition_pruned_recent_jobs.sql",
+      "sha256": "e791c3de6428da6a15fc97ef5bf294357ccb29b69126a2a2c9474c0847a76f40",
+      "query_execution_id": "8532d263-8b3f-4be7-afd5-c15103afc377",
+      "status": "SUCCEEDED",
+      "start_time": "2026-11-02T09:32:56.461285+00:00",
+      "completion_time": "2026-11-02T09:32:57.715616+00:00",
+      "duration_seconds": 1.25,
+      "engine_execution_ms": 830,
+      "data_scanned_bytes": 1805,
+      "billable_bytes": 10485760,
+      "cost_usd": 4.76837158203125e-05,
+      "row_count": 19,
+      "columns": [
+        "canonical_job_id",
+        "source",
+        "company_name",
+        "job_title",
+        "location",
+        "salary_min",
+        "salary_max",
+        "salary_currency",
+        "posted_at",
+        "job_url"
+      ],
+      "sample_rows": [
+        [
+          "himalayas:https://himalayas.app/companies/modash-ou/jobs/vp-of-marketing",
+          "himalayas",
+          "Modash O\u00dc",
+          "VP of Marketing",
+          "Remote",
+          "140000.0",
+          "180000.0",
+          "EUR",
+          "2026-11-01 11:41:52.000000 UTC",
+          "https://himalayas.app/companies/modash-ou/jobs/vp-of-marketing?utm_source=api"
+        ],
+        [
+          "himalayas:https://himalayas.app/companies/dmi/jobs/payroll-administrator",
+          "himalayas",
+          "DMI",
+          "Payroll Administrator",
+          "Remote",
+          "",
+          "",
+          "",
+          "2026-11-01 11:41:48.000000 UTC",
+          "https://himalayas.app/companies/dmi/jobs/payroll-administrator?utm_source=api"
+        ],
+        [
+          "himalayas:https://himalayas.app/companies/valiant-solutions/jobs/information-systems-auditor",
+          "himalayas",
+          "Valiant Solutions",
+          "Information Systems Auditor",
+          "Remote",
+          "100000.0",
+          "118000.0",
+          "USD",
+          "2026-11-01 11:39:26.000000 UTC",
+          "https://himalayas.app/companies/valiant-solutions/jobs/information-systems-auditor?utm_source=api"
+        ],
+        [
+          "himalayas:https://himalayas.app/companies/pocketfm/jobs/freelancer-video-editor-brazil-portuguese-content",
+          "himalayas",
+          "PocketFM",
+          "Freelancer Video Editor - Brazil Portuguese Content",
+          "Remote",
+          "",
+          "",
+          "",
+          "2026-11-01 11:39:16.000000 UTC",
+          "https://himalayas.app/companies/pocketfm/jobs/freelancer-video-editor-brazil-portuguese-content?utm_source=api"
+        ],
+        [
+          "himalayas:https://himalayas.app/companies/nuvant-consulting-group/jobs/account-representative",
+          "himalayas",
+          "Nuvant Consulting Group",
+          "Account Representative",
+          "Remote",
+          "67000.0",
+          "87000.0",
+          "USD",
+          "2026-11-01 11:38:34.000000 UTC",
+          "https://himalayas.app/companies/nuvant-consulting-group/jobs/account-representative?utm_source=api"
+        ]
+      ],
+      "validation_outcome": "PASS",
+      "actual_result": "Returned 19 rows"
+    }
+  ]
+}
