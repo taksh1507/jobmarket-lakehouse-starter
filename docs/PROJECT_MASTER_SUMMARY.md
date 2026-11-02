@@ -255,29 +255,40 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 | **Stage 5.4.1**| Live Athena Query Validation | Executed all 17 approved live Athena queries against cloud Iceberg tables (100% passed in 33.86s, total scan 147.6 KB, cost \$0.000811 USD). |
 | **Stage 5.5A**| Incremental Ingestion Hardening | Resolved dictionary extraction mismatch; added fail-fast gate; verified 20-record deterministic fixture and idempotency; 108/108 tests passed. |
 | **Stage 5.5B**| First Live Incremental Ingestion | Successfully executed single live run (`run_1793613752_74c290`, commit `b8401bd`); Silver postings advanced from 437 to **457**; skills advanced to **1,357**; all 10 Gold marts refreshed; 0 duplicates. |
+| **Stage 5.6A**| Production Hardening & Scheduling Readiness | Implemented fail-closed scheduling gate (`SCHEDULED_LIVE_AUTHORIZED`), operations runbook, master summary, Gold atomic generation manifests (`gold/latest_generation.json`), and expanded test suite (113/113 passed). |
+| **Stage 5.6B**| Live Scheduled-Path Verification & Disarming | Authorized single live scheduled-path run (`41435631804`, commit `805ed80`); Silver postings advanced from 457 to **464** (+7 inserted, 13 unchanged); skills advanced to **1,367**; published `gold/latest_generation.json`; immediately disarmed activation gate. |
+| **Stage 5.7A**| Incremental Optimization, CDC & Benchmarks | Implemented 6-state CDC change detector, per-source watermarks, deterministic content hashing, and 36-execution benchmark across 500, 5,000, 25,000 records. (Locally validated only; 126/126 tests passed; zero AWS mutations). |
 
 ---
 
 ## 9. Current Verified AWS Cloud Baseline
 
-*Verified via read-only AWS CLI and Boto3 audits at commit `e75c56e`:*
+*Verified via read-only AWS CLI and Boto3 audits post-Stage 5.6B (commit `44bf6da`):*
 
 ### Table Metrics & Snapshot Lineage
 | Table Name | Glue Type | Snapshot ID | Records | S3 Storage Location |
 |---|---|---|---:|---|
-| **`silver_job_postings`** | Iceberg v2 | `9111488222164887744` | **457** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_job_postings/` |
-| **`silver_job_skills`** | Iceberg v2 | `8401319676962296553` | **1,357** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_job_skills/` |
-| **`silver_ingestion_runs`** | Iceberg v2 | `8035310112775365807` | **2** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_ingestion_runs/` |
-| **`silver_data_quality`** | Iceberg v2 | `9205244003947004604` | **2** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_data_quality/` |
-| `gold_company_hiring_volume` | Parquet | N/A | 213 | `s3://.../gold/gold_company_hiring_volume/` |
+| **`silver_job_postings`** | Iceberg v2 | `4348309136763491341` | **464** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_job_postings/` |
+| **`silver_job_skills`** | Iceberg v2 | `4254602319566968321` | **1,367** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_job_skills/` |
+| **`silver_ingestion_runs`** | Iceberg v2 | `1677752563354183094` | **3** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_ingestion_runs/` |
+| **`silver_data_quality`** | Iceberg v2 | `888153267290810621` | **3** | `s3://.../silver/iceberg/jobmarket_lakehouse.db/silver_data_quality/` |
+| `gold_company_hiring_volume` | Parquet | N/A | 217 | `s3://.../gold/gold_company_hiring_volume/` |
 | `gold_daily_hiring_trends` | Parquet | N/A | 62 | `s3://.../gold/gold_daily_hiring_trends/` |
-| `gold_data_quality_trends` | Parquet | N/A | 2 | `s3://.../gold/gold_data_quality_trends/` |
+| `gold_data_quality_trends` | Parquet | N/A | 3 | `s3://.../gold/gold_data_quality_trends/` |
 | `gold_location_distribution` | Parquet | N/A | 25 | `s3://.../gold/gold_location_distribution/` |
 | `gold_remote_vs_onsite` | Parquet | N/A | 2 | `s3://.../gold/gold_remote_vs_onsite/` |
 | `gold_salary_benchmarks` | Parquet | N/A | 6 | `s3://.../gold/gold_salary_benchmarks/` |
 | `gold_seniority_distribution` | Parquet | N/A | 6 | `s3://.../gold/gold_seniority_distribution/` |
-| `gold_skill_demand` | Parquet | N/A | 360 | `s3://.../gold/gold_skill_demand/` |
-| `gold_source_posting_distribution`| Parquet | N/A | 8 | `s3://.../gold/gold_source_posting_distribution/` (Sum = 457) |
+| `gold_skill_demand` | Parquet | N/A | 363 | `s3://.../gold/gold_skill_demand/` |
+| `gold_source_posting_distribution`| Parquet | N/A | 8 | `s3://.../gold/gold_source_posting_distribution/` (Sum = 464) |
+| `gold_source_reliability` | Parquet | N/A | 1 | `s3://.../gold/gold_source_reliability/` |
+
+### S3 Storage Inventory:
+- **Total S3 Objects:** **261**
+- **Total S3 Storage:** **14,081,477 bytes (~13.43 MB)**
+- **Latest Gold Generation ID:** `gold_gen_1793618335_dc024a` (`gold/latest_generation.json`)
+- **Scheduled Live Ingestion:** **DISABLED (FAIL-CLOSED)**
+- **Repository Secret `SCHEDULED_LIVE_AUTHORIZED`:** **DELETED**
 | `gold_source_reliability` | Parquet | N/A | 1 | `s3://.../gold/gold_source_reliability/` |
 
 ### S3 Storage Inventory

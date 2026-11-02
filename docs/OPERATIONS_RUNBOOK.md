@@ -176,3 +176,74 @@ Request manual intervention from the Principal Data Engineer if:
 2. A provider API fundamentally changes authentication (e.g. requires OAuth 2.0 renewal).
 3. Total Silver records approach 250,000 postings, requiring evaluation of distributed PySpark migration.
 4. AWS IAM role permissions or OIDC trust boundaries need modification.
+
+---
+
+## 11. How to Inspect and Manage Per-Source Incremental Watermarks
+
+Each provider adapter maintains a durable watermark checkpoint in `data/checkpoints/sources/{source}_checkpoint.json`.
+
+### Inspecting a Source Watermark:
+```bash
+cat data/checkpoints/sources/arbeitnow_checkpoint.json
+```
+Verify:
+- `last_successful_run_id`: matches latest committed pipeline run.
+- `last_successful_timestamp`: UTC timestamp of latest successful commit.
+- `execution_status`: `"COMMITTED"`.
+
+### Resetting a Source Watermark (Bootstrap Replay):
+To force a full re-scan of a source without affecting other providers:
+```bash
+# Delete source checkpoint to trigger safe bootstrap
+rm data/checkpoints/sources/arbeitnow_checkpoint.json
+```
+The orchestrator will detect the missing checkpoint and safely bootstrap from the source default without duplicate primary keys.
+
+---
+
+## 12. How to Diagnose CDC & Change Classification Discrepancies
+
+If record counts in `silver_job_postings` do not match expectations:
+1. **Inspect Ingestion Metrics in Run Report:**
+   ```json
+   "metrics": {
+     "records_fetched": 20,
+     "accepted_records_count": 20,
+     "inserted_records_count": 7,
+     "updated_records_count": 0,
+     "unchanged_records_count": 13,
+     "rejected_records_count": 0
+   }
+   ```
+2. **Interpret Reconciliation Counts:**
+   - `inserted`: Novel canonical IDs ($457 + 7 = 464$).
+   - `unchanged`: Overlapping postings where content hash matched existing records.
+   - `updated`: Existing canonical IDs where content hash changed and incoming timestamp was newer.
+   - `closed`: Explicit provider closure signal observed.
+3. **Verify Deduplication Invariance:**
+   Query unique canonical IDs in Silver:
+   ```python
+   # Read Silver postings parquet
+   tbl = pq.read_table("data/silver/iceberg/silver_job_postings/data/...")
+   assert len(tbl) == len(pc.unique(tbl["canonical_job_id"]))
+   ```
+
+---
+
+## 13. How to Execute Iceberg Snapshot Rollback & Maintenance
+
+Refer to [`docs/ICEBERG_MAINTENANCE_STRATEGY.md`](file:///c:/Users/dell/Desktop/projects/jobmarket-lakehouse-starter/docs/ICEBERG_MAINTENANCE_STRATEGY.md) for detailed compaction and expiration runbooks.
+
+### Quick Rollback Checklist:
+1. Obtain metadata location from Glue:
+   ```bash
+   aws glue get-table --database-name jobmarket_lakehouse --name silver_job_postings --profile jobmarket --query "Table.Parameters.metadata_location" --output text
+   ```
+2. Identify desired target snapshot ID from snapshot history in metadata JSON.
+3. Set table current snapshot in PyIceberg:
+   ```python
+   table.manage_snapshots().set_current_snapshot(target_snapshot_id).commit()
+   ```
+4. Re-run Gold generation to sync analytical marts with the rolled-back snapshot.
+
