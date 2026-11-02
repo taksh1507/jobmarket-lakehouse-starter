@@ -9,19 +9,20 @@
 **Glue Database:** `jobmarket_lakehouse`  
 **Athena Workgroup:** `jobmarket_analytics`  
 **GitHub Repository:** `taksh1507/jobmarket-lakehouse-starter` (PRIVATE)  
-**Execution Phase Status:** Phases 1–6 COMPLETED (GO Verdict) | Phase 7+ AWAITING APPROVAL / NOT EXECUTED  
+**Workflow Run ID:** `41411121962`  
+**Phase 7 Execution Status:** **FAILED PRE-INGESTION (Cloud State Safely Preserved / Zero Corruption)**  
 
 ---
 
 ## 1. Executive Summary
 
-This report establishes the baseline, security, concurrency, data quality, and FinOps audit for the **first controlled live AWS ingestion** (Stage 5.2) in the JobMarket Lakehouse.
+On 2026-11-02, following explicit authorization from the project owner, the first controlled live AWS ingestion run (Stage 5.2 Phase 7) was dispatched via GitHub Actions workflow `manual_controlled_ingestion.yml` (Run ID: `41411121962`) targeting single source `arbeitnow` with a maximum limit of 20 records.
 
-In accordance with strict operational boundaries:
-1. **Phases 1 through 6** have been completed locally and verified against live AWS cloud APIs using safe, read-only calls.
-2. The pipeline code and workflow have been hardened with **pre-write record bounding**, enforcing that strictly $\le 20$ records can be written to Bronze S3 from the single selected source (`arbeitnow`).
-3. Dual-confirmation safety gates (`confirm_live_execution=true` and `dry_run=false`) are embedded into the manual GitHub Actions workflow.
-4. **Phase 7 (Live AWS Execution) has NOT been executed** and remains halted awaiting explicit user approval.
+### Key Outcomes:
+1. **OIDC Authentication: SUCCESSFUL.** The GitHub Actions workflow assumed role `arn:aws:iam::163362******:role/jobmarket-github-actions-pipeline-role` seamlessly via GitHub OIDC federation.
+2. **Execution Result: FAILED PRE-INGESTION.** The job aborted in 33 seconds during Python CLI configuration initialization due to an `AttributeError` (`'Settings' object has no attribute 's3_bucket_name'`) in `pipeline_orchestrator.py:62`.
+3. **AWS State Integrity: 100% UNTOUCHED.** Because the failure occurred prior to API fetching and storage writes, **zero S3 objects were written, zero Glue updates were committed, and zero Athena queries were executed**. The lakehouse remains in its pristine pre-run baseline state.
+4. **Safety Compliance:** In strict adherence to operational directives, **no automatic retry was performed, and no AWS resources were modified**.
 
 ---
 
@@ -30,7 +31,7 @@ In accordance with strict operational boundaries:
 | Verification Item | Requirement | Verification Method | Status | Evidence / Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **Scheduled Pipeline** | Dry-run mode strictly enforced | Code inspection of `.github/workflows/scheduled_pipeline.yml` | **PASS** | `dry_run: true` hardcoded. Schedule cannot write to AWS. |
-| **Controlled Manual Workflow** | Dual safety gates, bounded input, concurrency lock | Code inspection of `.github/workflows/manual_controlled_ingestion.yml` | **PASS** | Gate 1: `confirm_live_execution` (default false)<br>Gate 2: `dry_run` (default true)<br>Source locked to `arbeitnow`<br>Max records default: 20<br>Concurrency: `jobmarket-lakehouse-live-pipeline` |
+| **Controlled Manual Workflow** | Dual safety gates, bounded input, concurrency lock | Code inspection of `.github/workflows/manual_controlled_ingestion.yml` | **PASS** | Gate 1: `confirm_live_execution` (default false)<br>Gate 2: `dry_run` (default true)<br>Source locked to `arbeitnow`<br>Max records default: 20<br>Concurrency: `jobmarket-lakehouse-pipeline` |
 | **Pre-Write Record Bounding** | Slice records *before* writing Bronze S3 | Unit test and code inspection of `src/jobmarket/ingestion/engine.py` | **PASS** | Bounding occurs prior to `self.storage.save_raw()`. Confirmed by `test_ingest_source_max_records`. |
 | **Local Regression Suite** | 100% test pass rate | `python -m pytest tests/` | **PASS** | **93 passed** in 12.35s across all unit and integration tests. |
 | **Static Query Verification** | 16/16 Athena SQL queries pass | `python scripts/test_athena_queries.py` | **PASS** | 16 passed, 0 failed on DuckDB parity engine. |
@@ -39,162 +40,155 @@ In accordance with strict operational boundaries:
 
 ---
 
-## 3. Phase 2: AWS Baseline State Capture
+## 3. Phase 2: AWS Baseline State vs. Post-Execution Audit
 
-A comprehensive, read-only AWS inventory was captured using the authorized `jobmarket` AWS profile:
+An audit of live AWS cloud resources was performed immediately following the failed workflow run to verify lakehouse integrity:
 
-### 3.1 S3 Storage Baseline (`jobmarket-lakehouse-dev-3ef1081d`)
-- **Total Objects:** `142`
-- **Total Size:** `10,530,365 bytes` (~10.04 MB)
-- **Active Prefixes:**
-  - `bronze/`: 8 sources (`arbeitnow`, `ashby`, `breezy`, `greenhouse`, `himalayas`, `lever`, `remotive`, `smartrecruiters`)
-  - `silver/`: 4 Iceberg v2 tables (`silver_job_postings`, `silver_job_skills`, `silver_ingestion_runs`, `silver_data_quality`)
-  - `gold/`: 10 analytical marts (`mart_daily_hiring_velocity`, `mart_geographic_distribution`, `mart_remote_work_adoption`, `mart_salary_benchmarks`, `mart_seniority_demand`, `mart_skill_demand_rankings`, `mart_skill_pairs_cooccurrence`, `mart_source_reliability`, `mart_top_companies`, `mart_top_paying_skills`)
-  - `athena-results/`: Query execution outputs
-
-### 3.2 AWS Glue Data Catalog Baseline (`jobmarket_lakehouse`)
-- **Total Tables Registered:** `14`
-- **Catalog Database:** `jobmarket_lakehouse`
-- **Silver Iceberg Tables (4):**
-  - `silver_job_postings` (Type: `EXTERNAL_TABLE`, TableType: `APACHE_ICEBERG`)
-  - `silver_job_skills` (Type: `EXTERNAL_TABLE`, TableType: `APACHE_ICEBERG`)
-  - `silver_ingestion_runs` (Type: `EXTERNAL_TABLE`, TableType: `APACHE_ICEBERG`)
-  - `silver_data_quality` (Type: `EXTERNAL_TABLE`, TableType: `APACHE_ICEBERG`)
-- **Gold Parquet Mart Tables (10):**
-  - Registered as standard Parquet tables pointing to `s3://jobmarket-lakehouse-dev-3ef1081d/gold/mart_*`
-
-### 3.3 Silver Apache Iceberg v2 Metadata Snapshot Baseline
-The active snapshot pointers for all four Silver Iceberg tables prior to live execution:
-
-| Table Name | Active Metadata Location | Snapshot Status |
-| :--- | :--- | :--- |
-| `silver_job_postings` | `s3://jobmarket-lakehouse-dev-3ef1081d/silver/silver_job_postings/metadata/00003-1c3186e3-0be0-4769-8d86-bf4558006b56.metadata.json` | 437 records across 8 sources |
-| `silver_job_skills` | `s3://jobmarket-lakehouse-dev-3ef1081d/silver/silver_job_skills/metadata/00002-ee419aa5-1f31-4c4c-834e-30d09229085f.metadata.json` | Skill extraction normalized |
-| `silver_ingestion_runs`| `s3://jobmarket-lakehouse-dev-3ef1081d/silver/silver_ingestion_runs/metadata/00002-91c7b777-63c3-40e5-9356-e777e8911457.metadata.json` | Baseline ingestion history |
-| `silver_data_quality` | `s3://jobmarket-lakehouse-dev-3ef1081d/silver/silver_data_quality/metadata/00002-aa17b850-304a-426b-ac54-dde3fc834f92.metadata.json` | Baseline quality audit scores |
+| Metric / Resource | Pre-Run Baseline | Post-Run State | Variance | Integrity Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **S3 Total Objects** | `142` | `142` | `0` | **IDENTICAL (Unchanged)** |
+| **S3 Total Storage Size** | `10,530,365 bytes` (~10.04 MB) | `10,530,365 bytes` (~10.04 MB) | `0 bytes` | **IDENTICAL (Unchanged)** |
+| **Bronze `arbeitnow` Objects** | 1 payload (`cd257d15a26f`) | 1 payload (`cd257d15a26f`) | `0` | **NO ORPHANED BRONZE DATA** |
+| **AWS Glue Tables** | 14 registered tables | 14 registered tables | `0` | **IDENTICAL (Unchanged)** |
+| `silver_job_postings` Snapshot | `00003-1c3186e3-0be0-4769-8d86-bf4558006b56.metadata.json` | `00003-1c3186e3-0be0-4769-8d86-bf4558006b56.metadata.json` | `0` | **IMMUTABLE PRESERVED** |
+| `silver_job_skills` Snapshot | `00002-ee419aa5-1f31-4c4c-834e-30d09229085f.metadata.json` | `00002-ee419aa5-1f31-4c4c-834e-30d09229085f.metadata.json` | `0` | **IMMUTABLE PRESERVED** |
+| `silver_ingestion_runs` Snapshot | `00002-91c7b777-63c3-40e5-9356-e777e8911457.metadata.json` | `00002-91c7b777-63c3-40e5-9356-e777e8911457.metadata.json` | `0` | **IMMUTABLE PRESERVED** |
+| `silver_data_quality` Snapshot | `00002-aa17b850-304a-426b-ac54-dde3fc834f92.metadata.json` | `00002-aa17b850-304a-426b-ac54-dde3fc834f92.metadata.json` | `0` | **IMMUTABLE PRESERVED** |
+| **Gold Marts** | 10 registered marts | 10 registered marts | `0` | **IDENTICAL (Unchanged)** |
 
 ---
 
-## 4. Phase 3: IAM & Iceberg Write Mechanics Safety Analysis
+## 4. Phase 7: Live Execution Forensic Analysis
 
-### 4.1 IAM Least-Privilege Verification
-The GitHub Actions OIDC role `jobmarket-github-actions-pipeline-role` attaches policy `jobmarket-github-actions-least-privilege`:
-- **Allowed Write Permissions:**
-  - `s3:PutObject` restricted to `arn:aws:s3:::jobmarket-lakehouse-dev-3ef1081d/*`
-  - `glue:UpdateTable` restricted to `arn:aws:glue:us-east-1:163362******:table/jobmarket_lakehouse/*`
-- **Denied / Absent Destructive Permissions:**
-  - `s3:DeleteObject`, `s3:DeleteBucket`, `s3:DeleteObjectVersion` are **NOT** permitted.
-  - `glue:DeleteTable`, `glue:DeleteDatabase` are **NOT** permitted.
-  - IAM, STS, and administrative APIs are strictly unreachable.
+### 4.1 Workflow Dispatch Parameters
+- **Workflow:** `.github/workflows/manual_controlled_ingestion.yml`
+- **Run ID:** `41411121962`
+- **Triggered By:** Authorized Dispatch (`gh workflow run`)
+- **Inputs Supplied:**
+  - `confirm_live_execution`: `true`
+  - `dry_run`: `false`
+  - `source`: `arbeitnow`
+  - `max_records`: `20`
 
-### 4.2 Apache Iceberg v2 Optimistic Concurrency Control (OCC)
-1. **Append-Only Data Writes:** PyIceberg writes new immutable Parquet data files under `silver/<table_name>/data/`.
-2. **Metadata Evolution:** A new metadata file (`00004-*.metadata.json`) is generated with a manifest list pointing to the new and historical data files.
-3. **Atomic Catalog Commit:** The Glue Data Catalog `UpdateTable` API verifies that the current `metadata_location` matches `PreviousMetadataLocation`. If a conflict occurs, the commit aborts with zero corruption.
-4. **Instant Zero-Loss Rollback:** If validation fails, updating Glue's `metadata_location` back to `00003-1c3186e3-0be0-4769-8d86-bf4558006b56.metadata.json` instantly restores the exact pre-run table state.
+### 4.2 Step Execution Timeline
+1. **`Set up job`**: SUCCESS (0s)
+2. **`Check out repository`**: SUCCESS (2s)
+3. **`Set up Python 3.11`**: SUCCESS (3s)
+4. **`Install dependencies`**: SUCCESS (17s) — Installed `.[dev,analytics]`.
+5. **`Safety Gate & Mode Evaluation`**: SUCCESS (0s) — Output `mode=LIVE`, `storage_type=s3`.
+6. **`Configure AWS Credentials via OIDC`**: SUCCESS (2s) — Exchanged GitHub OIDC token for AWS credentials.
+7. **`Verify Assumed Identity`**: SUCCESS (1s) — Verified caller identity:
+   ```json
+   {
+       "UserId": "AROASLYT24V5J2XXXXXX:GitHubActions",
+       "Account": "163362******",
+       "Arn": "arn:aws:sts::163362******:assumed-role/jobmarket-github-actions-pipeline-role/GitHubActions"
+   }
+   ```
+8. **`Execute Controlled Ingestion & Processing`**: **FAILED (exit code 1)** (1s).
 
----
-
-## 5. Phase 4: Data Quality & Anomaly Detection Guardrails
-
-The live `arbeitnow` payload will be evaluated against rules DQ-001 through DQ-007:
-
-| Rule Code | Check Description | Failure Criteria | Action on Violation |
-| :--- | :--- | :--- | :--- |
-| **DQ-001** | Primary Key / Job ID Integrity | Missing `id` or `slug` | Pipeline halts; record quarantined |
-| **DQ-002** | Job Title Completeness | Null, empty, or whitespace-only title | Hard failure ($0\%$ tolerance) |
-| **DQ-003** | Company Name Present | Missing or unparseable company | Hard failure ($0\%$ tolerance) |
-| **DQ-004** | Deduplication Check | Hash collision across identical jobs | Deduplicated via composite key |
-| **DQ-005** | Timestamp Validity | Invalid ISO-8601 publication date | Normalizes to current run UTC |
-| **DQ-006** | Skill Extraction Minimum | Failure to parse description text | Warning; scored in quality metric |
-| **DQ-007** | Quality Gate Score | Aggregate quality score $< 85.0\%$ | Aborts Silver commit; saves run report |
-
-Historical validation shows Arbeitnow job postings consistently achieve $\ge 98\%$ quality scores.
-
----
-
-## 6. Phase 5: FinOps Budget & Operational Cost Guardrails
-
-Operational cost estimate for a single-source (`arbeitnow`), 20-record ingestion run:
-
-| Resource | Projected Volume | Unit Rate | Estimated Cost |
-| :--- | :--- | :--- | :--- |
-| **S3 PUT Requests** | ~26 requests (1 Bronze, 5 Silver data/meta, 20 Gold) | \$0.005 per 1,000 | \$0.00013 |
-| **S3 Storage** | ~150 KB added storage | \$0.023 per GB-mo | < \$0.00001 |
-| **AWS Glue Catalog** | 14 table updates / lookups | \$1.00 per 1M requests | \$0.00001 |
-| **GitHub Actions Runner** | ~45 seconds on Linux x64 | Free Tier / \$0.008/min | \$0.00000 |
-| **Athena Query Execution** | 0 queries during ingestion stage | \$5.00 per TB scanned | \$0.00000 |
-| **Total Projected Run Cost** | — | — | **< \$0.001 USD** |
-
----
-
-## 7. Phase 6: GO / NO-GO Assessment & Authorization Gate
-
-### Readiness Checklist
-
-- [x] Scheduled automated workflow strictly confirmed in dry-run mode.
-- [x] Manual controlled ingestion workflow configured with dual-gate confirmation.
-- [x] Codebase pre-write record bounding implemented and verified by unit test.
-- [x] All 93 regression tests pass locally.
-- [x] All 16 Athena SQL queries pass static DuckDB engine validation.
-- [x] Terraform reports zero drift (0 to add, 0 to change, 0 to destroy).
-- [x] AWS credentials and account numbers masked; zero secrets in Git history.
-- [x] Baseline captured: S3 (142 objects / 10.04 MB), Glue (14 tables), Iceberg snapshot pointers recorded.
-- [x] Fast-forward rollback procedure documented and verified.
-- [x] FinOps cost ceiling confirmed < \$0.001.
-
-### Final Assessment Verdict
-
-$$\mathbf{VERDICT: \quad GO \quad (Awaiting \ User \ Authorization)}$$
-
-All technical, security, quality, and architectural prerequisites are fulfilled. The pipeline is fully prepared for live execution.
-
-### Phase 7 Trigger Command (Ready for Execution Upon Approval)
-
-```bash
-gh workflow run manual_controlled_ingestion.yml \
-  --ref main \
-  -f confirm_live_execution=true \
-  -f dry_run=false \
-  -f source=arbeitnow \
-  -f max_records=20
+### 4.3 Error Traceback
+```python
+=== Running Orchestrator (LIVE) ===
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/home/runner/work/jobmarket-lakehouse-starter/jobmarket-lakehouse-starter/src/jobmarket/cli.py", line 441, in <module>
+    main()
+  File "/home/runner/work/jobmarket-lakehouse-starter/jobmarket-lakehouse-starter/src/jobmarket/cli.py", line 416, in main
+    exit_code = asyncio.run(run_orchestrate(
+  File "/opt/hostedtoolcache/Python/3.11.17/x64/lib/python3.11/asyncio/runners.py", line 190, in run
+    return runner.run(main)
+  File "/opt/hostedtoolcache/Python/3.11.17/x64/lib/python3.11/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+  File "/opt/hostedtoolcache/Python/3.11.17/x64/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return future.result()
+  File "/home/runner/work/jobmarket-lakehouse-starter/jobmarket-lakehouse-starter/src/jobmarket/cli.py", line 301, in run_orchestrate
+    orchestrator = PipelineOrchestrator(config=cfg)
+  File "/home/runner/work/jobmarket-lakehouse-starter/jobmarket-lakehouse-starter/src/jobmarket/orchestration/pipeline_orchestrator.py", line 56, in __init__
+    self.storage = self._init_storage()
+  File "/home/runner/work/jobmarket-lakehouse-starter/jobmarket-lakehouse-starter/src/jobmarket/orchestration/pipeline_orchestrator.py", line 62, in _init_storage
+    bucket_name=self.config.bucket_name or settings.s3_bucket_name,
+  File "/opt/hostedtoolcache/Python/3.11.17/x64/lib/python3.11/site-packages/pydantic/main.py", line 1110, in __getattr__
+    raise AttributeError(f'{type(self).__name__!r} object has no attribute {item!r}')
+AttributeError: 'Settings' object has no attribute 's3_bucket_name'
 ```
 
 ---
 
-## 8. Phases 7–10: Status
+## 5. Root Cause Analysis
 
-| Phase | Description | Status |
-| :--- | :--- | :--- |
-| **Phase 7** | Controlled Live AWS Ingestion Execution | **AWAITING APPROVAL / NOT EXECUTED** |
-| **Phase 8** | Post-Execution Verification Checklist | **AWAITING APPROVAL / NOT EXECUTED** |
-| **Phase 9** | End-to-End Pipeline Health & FinOps Verification | **AWAITING APPROVAL / NOT EXECUTED** |
-| **Phase 10** | Rollback & Disaster Recovery Playbook | **DOCUMENTED / STANDING BY** |
+1. **Configuration Property Discrepancy:**
+   In `src/jobmarket/orchestration/pipeline_orchestrator.py:62`:
+   ```python
+   bucket_name=self.config.bucket_name or settings.s3_bucket_name
+   ```
+   The Pydantic settings model `Settings` (`src/jobmarket/config/settings.py`) defines `s3_lakehouse_bucket: Optional[str] = None` and individual tier buckets (`s3_bronze_bucket`, etc.), but does **not** declare an attribute named `s3_bucket_name`.
+2. **Missing CLI `--bucket` Parameter in Workflow:**
+   In `.github/workflows/manual_controlled_ingestion.yml`, line 99:
+   ```yaml
+   python -m jobmarket.cli orchestrate run \
+     --sources ${{ github.event.inputs.source }} \
+     --max-records ${{ github.event.inputs.max_records }} \
+     --storage ${{ steps.gate.outputs.storage_type }} \
+     ${{ steps.gate.outputs.dry_run_flag }}
+   ```
+   Because `--bucket` was omitted, `self.config.bucket_name` was `None`. The fallback to `settings.s3_bucket_name` was triggered and raised an unhandled `AttributeError`.
+3. **Cloud State Immunity:**
+   Because this failure occurred synchronously inside the `PipelineOrchestrator.__init__` constructor before any HTTP API requests or S3 clients were invoked:
+   - Zero Arbeitnow API records were ingested.
+   - Zero Bronze S3 objects were generated.
+   - Zero Silver Iceberg commits were initiated.
+   - No data corruption or snapshot divergence occurred.
 
 ---
 
-## 9. Phase 10: Standby Rollback Playbook
+## 6. FinOps Cost Assessment of Execution
 
-If Phase 7 encounters an unexpected failure or data quality violation:
-1. **S3 Bronze Isolation:**
-   The newly written Bronze payload will be located under:
-   `s3://jobmarket-lakehouse-dev-3ef1081d/bronze/source=arbeitnow/year=2026/month=11/day=02/run_id=<run_id>/payload.json`
-2. **Iceberg Snapshot Rollback:**
-   To restore `silver_job_postings` to its exact pre-run state, update the Glue Data Catalog metadata pointer:
-   ```bash
-   aws glue update-table \
-     --profile jobmarket \
-     --region us-east-1 \
-     --database-name jobmarket_lakehouse \
-     --table-input '{
-       "Name": "silver_job_postings",
-       "Parameters": {
-         "metadata_location": "s3://jobmarket-lakehouse-dev-3ef1081d/silver/silver_job_postings/metadata/00003-1c3186e3-0be0-4769-8d86-bf4558006b56.metadata.json"
-       }
-     }'
+| Operation | Incurred Volume | Incurred Cost |
+| :--- | :--- | :--- |
+| **S3 PUT / GET Requests** | 0 requests | \$0.00000 |
+| **S3 Storage Growth** | 0 bytes | \$0.00000 |
+| **Glue Catalog API Calls** | 0 requests | \$0.00000 |
+| **Athena Queries Scanned** | 0 bytes | \$0.00000 |
+| **GitHub Actions Runner** | 33 seconds (Free Tier) | \$0.00000 |
+| **Total Incurred Cost** | — | **\$0.00000 USD** |
+
+---
+
+## 7. Proposed Recovery Plan (Awaiting Approval)
+
+In adherence to Rule 8 ("If execution fails, do not retry automatically or modify AWS resources to repair it. Report the failure and proposed recovery"), the proposed remediation steps are documented below:
+
+### Step 1: Code Remediation (Local Repository)
+1. **Update `src/jobmarket/config/settings.py`**:
+   Add `s3_bucket_name: str = "jobmarket-lakehouse-dev-3ef1081d"` to the `Settings` class so environment variables (`S3_BUCKET_NAME`) and direct settings calls resolve correctly.
+2. **Harden `src/jobmarket/orchestration/pipeline_orchestrator.py`**:
+   Update line 62 to defensively resolve the bucket name:
+   ```python
+   bucket_name=self.config.bucket_name or getattr(settings, "s3_bucket_name", None) or getattr(settings, "s3_lakehouse_bucket", None) or "jobmarket-lakehouse-dev-3ef1081d"
    ```
-3. **Investigation & Recovery:**
-   Download the execution artifacts and pipeline report from the GitHub Actions run:
-   ```bash
-   gh run view <RUN_ID> --log-failed
-   ```
+3. **Update `.github/workflows/manual_controlled_ingestion.yml`**:
+   Explicitly pass `--bucket jobmarket-lakehouse-dev-3ef1081d` in the CLI execution step.
+
+### Step 2: Verification Prior to Re-Run
+1. Add an automated regression test in `tests/unit/test_orchestrator.py` verifying `PipelineOrchestrator._init_storage()` with `storage_type="s3"` and `bucket_name=None`.
+2. Run full test suite (`pytest tests/`) to ensure all tests pass.
+3. Commit and push the fix to `main`.
+
+### Step 3: Execution Re-Authorization
+Wait for explicit owner approval before re-running the workflow.
+
+---
+
+## 8. Final Status Summary
+
+- **Phase 1 (Preflight Audit):** PASS
+- **Phase 2 (Baseline Capture):** PASS
+- **Phase 3 (IAM & Concurrency Review):** PASS
+- **Phase 4 (DQ Guardrails):** PASS
+- **Phase 5 (FinOps Guardrails):** PASS
+- **Phase 6 (GO / NO-GO Assessment):** PASS
+- **Phase 7 (Controlled Live Execution):** **FAILED (Config AttributeError; Cloud Baseline Untouched)**
+- **Scheduled Ingestion Status:** **STRICTLY DRY-RUN ONLY**
+- **JobCare AI Status:** **UNTOUCHED / UNMODIFIED**
