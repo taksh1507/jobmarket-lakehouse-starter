@@ -82,3 +82,61 @@ def test_pipeline_local_execution_mock():
         # Verify Gold parquet
         gold_skills = Path(tmp_dir) / "gold" / "gold_skill_demand.parquet"
         assert gold_skills.exists()
+
+
+def test_pipeline_idempotency_duplicate_prevention():
+    """Verify that reprocessing identical payloads does not create duplicates or double-count in Gold."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_dir:
+        pipeline = LakehouseETLPipeline(
+            s3_bucket="mock-bucket",
+            aws_profile="mock-profile",
+            local_base_dir=tmp_dir
+        )
+
+        mock_payloads = {
+            "arbeitnow": [
+                {
+                    "data": [
+                        {"slug": "job-1", "title": "Lead Python Engineer", "company_name": "Lakehouse Inc"},
+                        {"slug": "job-2", "title": "Data Platform Architect", "company_name": "Lakehouse Inc"}
+                    ]
+                }
+            ]
+        }
+
+        # First run
+        summary1 = pipeline.run_pipeline(source_data=mock_payloads)
+        assert summary1["unique_silver_records"] == 2
+        assert summary1["duplicate_records"] == 0
+
+        # Second run with exact same payloads
+        summary2 = pipeline.run_pipeline(source_data=mock_payloads)
+        # Idempotency: count remains 2, no duplicates in silver
+        assert summary2["unique_silver_records"] == 2
+
+        # Check Gold mart does not double-count
+        import pyarrow.parquet as pq
+        company_mart = pq.read_table(Path(tmp_dir) / "gold" / "gold_company_hiring_volume.parquet").to_pydict()
+        assert company_mart["company_name"] == ["Lakehouse Inc"]
+        assert company_mart["total_postings"] == [2]  # Not 4
+
+
+def test_extract_raw_jobs_envelope_and_unpacked_fallback():
+    """Verify extraction handles both envelope dicts and unpacked raw job items."""
+    from jobmarket.spark.transform import extract_raw_jobs_from_payload
+
+    # Wrapped envelope
+    wrapped = {"data": [{"slug": "job-1", "title": "Data Engineer"}]}
+    assert len(extract_raw_jobs_from_payload(wrapped, "arbeitnow")) == 1
+
+    # Unpacked single job dict
+    unpacked = {"slug": "job-1", "title": "Data Engineer", "company_name": "Corp"}
+    assert len(extract_raw_jobs_from_payload(unpacked, "arbeitnow")) == 1
+
+    # Unpacked list of job dicts
+    unpacked_list = [
+        {"slug": "job-1", "title": "Data Engineer"},
+        {"slug": "job-2", "title": "DevOps Engineer"}
+    ]
+    assert len(extract_raw_jobs_from_payload(unpacked_list, "arbeitnow")) == 2
+

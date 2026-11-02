@@ -136,26 +136,29 @@ def extract_raw_jobs_from_payload(payload_data: Any, source: str) -> List[Dict[s
         return [item for item in payload_data if isinstance(item, dict)]
 
     if isinstance(payload_data, dict):
-        if source == "greenhouse":
+        if source == "greenhouse" and "jobs" in payload_data:
             return payload_data.get("jobs", [])
-        elif source == "lever":
+        elif source == "lever" and ("postings" in payload_data or isinstance(payload_data, list)):
             return payload_data if isinstance(payload_data, list) else payload_data.get("postings", [])
-        elif source == "ashby":
+        elif source == "ashby" and "jobs" in payload_data:
             return payload_data.get("jobs", [])
-        elif source == "smartrecruiters":
+        elif source == "smartrecruiters" and "content" in payload_data:
             return payload_data.get("content", [])
-        elif source == "breezy":
-            return payload_data if isinstance(payload_data, list) else []
-        elif source == "himalayas":
+        elif source == "breezy" and isinstance(payload_data, list):
+            return payload_data
+        elif source == "himalayas" and "jobs" in payload_data:
             return payload_data.get("jobs", [])
-        elif source == "remotive":
+        elif source == "remotive" and "jobs" in payload_data:
             return payload_data.get("jobs", [])
-        elif source == "arbeitnow":
+        elif source == "arbeitnow" and "data" in payload_data:
             return payload_data.get("data", [])
         elif "jobs" in payload_data:
             return payload_data["jobs"]
         elif "data" in payload_data:
             return payload_data["data"]
+        # Fallback: if the dictionary represents an individual raw job record
+        elif any(k in payload_data for k in ["title", "slug", "name", "text", "job_title", "id"]):
+            return [payload_data]
 
     return []
 
