@@ -301,7 +301,8 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 
 ## 10. Automated Testing History
 
-- **Unit & Integration Suite (`pytest`):** 108 tests passing consistently in ~12 seconds.
+- **Unit & Integration Suite (`pytest`):** 180 tests passing consistently across unit and dashboard test suites.
+- **Dashboard Smoke Suite (`test_dashboard_smoke.py`):** 9 Streamlit AppTest automated tests verifying all 8 views render error-free.
 - **SQL Analytics Suite (`scripts/test_athena_queries.py`):** 16 queries passing on DuckDB in ~3 seconds.
 - **Live Athena Analytics:** 17 queries passing on Amazon Athena Engine 3 in 33.86 seconds.
 - **Deterministic 20-Record Lifecycle (`test_incremental_idempotency.py`):**
@@ -343,12 +344,13 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 | Category | Status | Operational State |
 |---|:---:|---|
 | **Manual Controlled Ingestion** | **VERIFIED** | Live execution verified with 20 Arbeitnow records. |
-| **Silver Iceberg Incremental Upserts** | **VERIFIED** | Bounded incremental commits verified (437 $\rightarrow$ 457 rows). |
+| **Silver Iceberg Incremental Upserts** | **VERIFIED** | Bounded incremental commits verified (437 -> 484 rows). |
 | **Gold Mart Analytical Rollups** | **VERIFIED** | All 10 marts refreshed and reconciled with Silver. |
 | **Data Quality & Governance Gate** | **VERIFIED** | 100% DQ score pass threshold enforced. |
 | **Idempotency & Deduplication** | **VERIFIED** | 100% duplicate prevention verified on real & fixture data. |
 | **Athena Interactive Querying** | **VERIFIED** | 17 live queries verified on Athena Engine 3. |
-| **Scheduled Live Activation** | **DISABLED** | Currently locked in dry-run mode pending Stage 5.6A hardening. |
+| **Scheduled Live Activation** | **DISARMED** | Safe-fail fail-closed gate locked. |
+| **Interactive Analytics Dashboard** | **VERIFIED** | Streamlit + Plotly local analytics app with 8 views & dual data mode. |
 
 ### Next Step:
 Proceed with **Stage 5.6A: Production Hardening, Monitoring & Scheduling Readiness** to design the safe activation mechanism, operational runbooks, and recovery procedures before authorizing Stage 5.6B.

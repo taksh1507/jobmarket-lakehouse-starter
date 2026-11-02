@@ -3,12 +3,45 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Apache Iceberg](https://img.shields.io/badge/lakehouse-Apache%20Iceberg-blue)](https://iceberg.apache.org/)
 [![AWS Data Stack](https://img.shields.io/badge/AWS-S3%20%7C%20Glue%20%7C%20Athena-orange)](https://aws.amazon.com/)
-[![Tests](https://img.shields.io/badge/tests-76%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-180%20passed-brightgreen.svg)]()
+[![Dashboard](https://img.shields.io/badge/Streamlit-Dashboard-ff4b4b.svg)](dashboard/app.py)
 [![AWS S3 Deployed](https://img.shields.io/badge/S3%20Bucket-jobmarket--lakehouse--dev--3ef1081d-success)](https://aws.amazon.com/)
 
 **JobMarket Lakehouse** is an automated cloud data platform that collects job postings from heterogeneous recruitment APIs, standardizes data models into a unified schema, validates quality with rigorous data governance rules, and manages Bronze, Silver, and Gold lakehouse tables powered by **Apache Iceberg**, **AWS S3**, **AWS Glue**, and **Amazon Athena**.
 
 > 📖 **Canonical Engineering Reference:** See the comprehensive [Project Master Summary](docs/PROJECT_MASTER_SUMMARY.md) for full architecture, data contracts, historical stages, cloud baselines, and production readiness.
+
+---
+
+## Interactive Analytics Dashboard (Stage 6)
+
+The project includes an interactive, portfolio-grade analytics dashboard built with **Streamlit** and **Plotly**. It provides instant visibility into all 10 Gold analytical datasets with zero Athena query charges.
+
+### Key Capabilities & Features
+
+- **8 Dedicated Analytics Views:**
+  1. 📊 **Executive Overview:** Lakehouse macro KPIs, hiring trends, remote share, top employers, and top skills.
+  2. 📈 **Hiring Trends:** Daily hiring velocity, peak dates, and 7-day rolling average.
+  3. ⚡ **Skills Intelligence:** Taxonomy demand, category filtering, keyword search, and market penetration.
+  4. 🏢 **Company Hiring:** Organization hiring volumes, minimum posting filters, and market concentration.
+  5. 💰 **Salary Intelligence:** Strict currency isolation (EUR/USD), compensation ranges by seniority, and sample size caveats.
+  6. 🌍 **Geographic & Remote:** Regional talent hubs, workplace models (remote/hybrid/onsite), and location search.
+  7. 🔌 **Source Reliability:** Connector distribution, API uptime, sync history, and error rate telemetry.
+  8. 🛡️ **Data Quality & Health:** Longitudinal DQ score trends, 75.0% pass threshold cutoff, contract compliance matrix, and raw manifest inspector.
+- **Dual Data Mode:** Runs on S3-synced Gold generations (`JOBMARKET_DATA_MODE=local`) or instant offline synthetic demo fixtures (`JOBMARKET_DATA_MODE=demo`).
+- **Data Export:** Instant one-click CSV export on every table and JSON manifest download.
+
+### Launching the Dashboard
+
+```bash
+# Launch interactive web application
+streamlit run dashboard/app.py
+
+# (Optional) Sync latest Gold generation from AWS S3
+python scripts/sync_dashboard_gold.py --profile jobmarket --bucket jobmarket-lakehouse-dev-3ef1081d
+```
+
+> 📖 **Dashboard Documentation:** See [Dashboard Architecture](docs/DASHBOARD_ARCHITECTURE.md), [User Guide](docs/DASHBOARD_USER_GUIDE.md), and [Stage 6 Audit Report](reports/stage6_dashboard_implementation.md).
 
 ---
 

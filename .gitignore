@@ -57,6 +57,8 @@ Thumbs.db
 htmlcov/
 .mypy_cache/
 .ruff_cache/
+.cache/
+.venv_dashboard/
 
 # 7. Local Checkpoints & Generated Datasets
 data/*
