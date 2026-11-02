@@ -148,7 +148,7 @@ async def test_partial_failure_source_isolation(temp_dirs, monkeypatch):
     )
 
     # Ingestion mock where greenhouse succeeds but himalayas fails
-    async def mock_ingest(self, adapter):
+    async def mock_ingest(self, adapter, *args, **kwargs):
         from jobmarket.ingestion.engine import IngestionResult
         if adapter.name == "greenhouse":
             return IngestionResult(source="greenhouse", run_id="test_run", record_count=10, status="SUCCESS")

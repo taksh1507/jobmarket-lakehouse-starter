@@ -253,3 +253,4 @@ gh run view <RUN_ID> --log
 | :--- | :--- | :--- |
 | **Controlled 20-Record Live Run (Stage 5.2)** | **GO** | All permissions, dual safety gates, bounded limits, Iceberg snapshot isolation, and rollbacks are verified. |
 | **Unattended Automated Scheduled Runs** | **NO-GO** | Keep `.github/workflows/scheduled_pipeline.yml` in dry-run mode until Stage 5.2 live execution is verified. |
+

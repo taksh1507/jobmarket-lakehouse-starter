@@ -213,7 +213,10 @@ class PipelineOrchestrator:
                         break
 
                     logger.info(f"Fetching {source_name} (Attempt {attempt}/{self.config.max_retries})...")
-                    res = await engine.ingest_source(adapter)
+                    ingest_kwargs = {}
+                    if self.config.max_records_per_source is not None:
+                        ingest_kwargs["max_records"] = self.config.max_records_per_source
+                    res = await engine.ingest_source(adapter, **ingest_kwargs)
                     if res.status in ["SUCCESS", "PARTIAL"]:
                         successful_sources.append(source_name)
                         # Read saved payload into state for downstream processing

@@ -86,3 +86,18 @@ async def test_source_failure_isolation():
         assert res_gh.status == "SUCCESS"
         assert res_tt.status == "BLOCKED"
 
+
+@pytest.mark.asyncio
+async def test_ingest_source_max_records():
+    with tempfile.TemporaryDirectory() as temp_dir:
+        storage = LocalStorageBackend(base_dir=Path(temp_dir))
+        engine = IngestionEngine(storage=storage)
+
+        adapter = registry.get("greenhouse")
+        result = await engine.ingest_source(adapter, board_slug="greenhouse", max_records=3)
+
+        assert result.source == "greenhouse"
+        assert result.status == "SUCCESS"
+        assert result.record_count == 3
+
+

@@ -123,15 +123,17 @@ class IngestionEngine:
     async def ingest_source(
         self,
         adapter: BaseAdapter,
-        board_slug: Optional[str] = None
+        board_slug: Optional[str] = None,
+        max_records: Optional[int] = None
     ) -> IngestionResult:
         """
         Execute full end-to-end ingestion for a single source:
         1. Fetch raw API payload
-        2. Persist to Bronze storage with SHA-256 and metadata manifest
-        3. Parse and normalize to Silver UnifiedJobPosting records
-        4. Validate with DataQualityValidator
-        5. Persist clean Silver records
+        2. Apply safety record bounds (if max_records specified) before persistence
+        3. Persist bounded payload to Bronze storage with SHA-256 and metadata manifest
+        4. Parse and normalize to Silver UnifiedJobPosting records
+        5. Validate with DataQualityValidator
+        6. Persist clean Silver records
         """
         async with self.semaphore:
             async with httpx.AsyncClient(
@@ -153,8 +155,16 @@ class IngestionEngine:
                     # 1. Fetch Bronze payload
                     raw_payload = await adapter.fetch_raw(client, board_slug=board_slug)
 
-                    # 2. Parse job items
+                    # 2. Parse job items and apply pre-write record bounding
                     raw_jobs = adapter.parse_jobs(raw_payload.data)
+                    if max_records and isinstance(raw_jobs, list) and len(raw_jobs) > max_records:
+                        raw_jobs = raw_jobs[:max_records]
+                        if isinstance(raw_payload.data, dict) and "data" in raw_payload.data:
+                            raw_payload.data = dict(raw_payload.data)
+                            raw_payload.data["data"] = raw_jobs
+                        elif isinstance(raw_payload.data, list):
+                            raw_payload.data = raw_jobs
+
                     record_count = len(raw_jobs) if isinstance(raw_jobs, list) else 0
 
                     if record_count == 0:
@@ -167,7 +177,7 @@ class IngestionEngine:
                             error_message="Reachable endpoint returned 0 job postings"
                         )
 
-                    # 3. Save Bronze payload
+                    # 3. Save Bronze payload (strictly bounded to max_records)
                     duration_fetch = time.time() - t0
                     bronze_uri = self.storage.save_raw(
                         raw_payload,
