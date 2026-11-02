@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import pytest
 
+from jobmarket.config.settings import settings
 from jobmarket.orchestration.checkpoint import CheckpointManager
 from jobmarket.orchestration.models import (
     PipelineMetricsSummary,
@@ -15,6 +16,7 @@ from jobmarket.orchestration.models import (
     StageStatus,
 )
 from jobmarket.orchestration.pipeline_orchestrator import PipelineOrchestrator
+from jobmarket.storage.s3 import S3StorageBackend
 
 
 @pytest.fixture
@@ -220,3 +222,101 @@ async def test_max_records_per_source_bounding(temp_dirs):
     assert report.status == "DRY_RUN_COMPLETED"
     assert report.metrics.raw_records_count == 3
     assert report.stages[PipelineStage.INGESTION.value].records_processed == 3
+
+
+def test_orchestrator_explicit_bucket_configuration(temp_dirs):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    cfg = PipelineRunConfig(
+        run_id="test_explicit_bucket",
+        storage_type="s3",
+        bucket_name="my-explicit-bucket",
+        dry_run=False
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    assert orch._resolve_s3_bucket() == "my-explicit-bucket"
+    assert isinstance(orch.storage, S3StorageBackend)
+    assert orch.storage.bucket_name == "my-explicit-bucket"
+
+
+def test_orchestrator_settings_based_bucket_configuration(temp_dirs, monkeypatch):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    monkeypatch.setattr(settings, "s3_lakehouse_bucket", "settings-canonical-bucket")
+
+    cfg = PipelineRunConfig(
+        run_id="test_settings_bucket",
+        storage_type="s3",
+        bucket_name=None,
+        dry_run=False
+    )
+    orch = PipelineOrchestrator(
+        config=cfg,
+        checkpoint_dir=str(cp_dir),
+        reports_dir=str(rep_dir),
+        base_dir=str(base_dir)
+    )
+
+    assert orch._resolve_s3_bucket() == "settings-canonical-bucket"
+    assert isinstance(orch.storage, S3StorageBackend)
+    assert orch.storage.bucket_name == "settings-canonical-bucket"
+
+
+def test_orchestrator_missing_bucket_raises_configuration_error(temp_dirs, monkeypatch):
+    cp_dir, rep_dir, base_dir = temp_dirs
+
+    monkeypatch.setattr(settings, "s3_lakehouse_bucket", None)
+
+    cfg = PipelineRunConfig(
+        run_id="test_missing_bucket",
+        storage_type="s3",
+        bucket_name=None,
+        dry_run=False
+    )
+    with pytest.raises(ValueError, match="S3 storage requested, but no bucket configured"):
+        PipelineOrchestrator(
+            config=cfg,
+            checkpoint_dir=str(cp_dir),
+            reports_dir=str(rep_dir),
+            base_dir=str(base_dir)
+        )
+
+
+@pytest.mark.asyncio
+async def test_cli_orchestrate_bucket_propagation(monkeypatch):
+    from jobmarket.cli import run_orchestrate
+
+    captured_cfg = None
+
+    class MockOrchestrator:
+        def __init__(self, config, **kwargs):
+            nonlocal captured_cfg
+            captured_cfg = config
+
+        async def execute(self, resume_run_id=None):
+            from jobmarket.orchestration.models import PipelineRunReport
+            return PipelineRunReport(run_id=captured_cfg.run_id, status="SUCCESS", config=captured_cfg)
+
+    monkeypatch.setattr("jobmarket.orchestration.pipeline_orchestrator.PipelineOrchestrator", MockOrchestrator)
+
+    exit_code = await run_orchestrate(
+        action="run",
+        sources=["arbeitnow"],
+        storage="s3",
+        bucket="cli-propagated-bucket",
+        dry_run=True,
+        max_records=20
+    )
+
+    assert exit_code == 0
+    assert captured_cfg is not None
+    assert captured_cfg.bucket_name == "cli-propagated-bucket"
+    assert captured_cfg.storage_type == "s3"
+    assert captured_cfg.max_records_per_source == 20
+

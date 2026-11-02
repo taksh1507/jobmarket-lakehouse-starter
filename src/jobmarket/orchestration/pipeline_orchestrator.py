@@ -55,11 +55,30 @@ class PipelineOrchestrator:
         self.checkpoint_manager = CheckpointManager(checkpoint_dir=checkpoint_dir)
         self.storage = self._init_storage()
 
+    def _resolve_s3_bucket(self) -> str:
+        """Resolve target S3 bucket name from explicit CLI config or canonical settings.
+
+        Priority:
+        1. Explicit configuration (e.g. from CLI --bucket)
+        2. Canonical settings (settings.s3_lakehouse_bucket)
+
+        Raises:
+            ValueError: If storage_type is 's3' and no bucket is configured.
+        """
+        bucket = self.config.bucket_name or settings.s3_lakehouse_bucket
+        if not bucket:
+            raise ValueError(
+                "S3 storage requested, but no bucket configured. "
+                "Specify --bucket on CLI or configure s3_lakehouse_bucket in settings/environment."
+            )
+        return bucket
+
     def _init_storage(self) -> StorageBackend:
         """Initialize local or S3 storage backend according to configuration."""
         if self.config.storage_type.lower() == "s3" and not self.config.dry_run:
+            bucket_name = self._resolve_s3_bucket()
             return S3StorageBackend(
-                bucket_name=self.config.bucket_name or settings.s3_bucket_name,
+                bucket_name=bucket_name,
                 region_name=self.config.aws_region or settings.aws_region,
                 profile_name=self.config.aws_profile or settings.aws_profile
             )
@@ -342,8 +361,13 @@ class PipelineOrchestrator:
             return
 
         # Execute LakehouseETLPipeline
+        target_bucket = (
+            self._resolve_s3_bucket()
+            if self.config.storage_type.lower() == "s3"
+            else (self.config.bucket_name or settings.s3_lakehouse_bucket or "local")
+        )
         pipeline = LakehouseETLPipeline(
-            s3_bucket=self.config.bucket_name or settings.s3_bucket_name,
+            s3_bucket=target_bucket,
             aws_profile=self.config.aws_profile or settings.aws_profile,
             local_base_dir=str(self.base_dir)
         )

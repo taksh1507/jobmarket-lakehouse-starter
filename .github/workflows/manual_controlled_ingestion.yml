@@ -100,6 +100,7 @@ jobs:
             --sources ${{ github.event.inputs.source }} \
             --max-records ${{ github.event.inputs.max_records }} \
             --storage ${{ steps.gate.outputs.storage_type }} \
+            --bucket jobmarket-lakehouse-dev-3ef1081d \
             ${{ steps.gate.outputs.dry_run_flag }}
 
       - name: Upload Execution Audit Artifacts

@@ -1,6 +1,7 @@
 """Configuration settings for JobMarket Lakehouse."""
 from pathlib import Path
 from typing import Optional
+from pydantic import Field, AliasChoices
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,10 +55,18 @@ class Settings(BaseSettings):
     # AWS Settings (Stage 2)
     aws_region: str = "us-east-1"
     aws_profile: Optional[str] = "jobmarket"
-    s3_lakehouse_bucket: Optional[str] = None
+    s3_lakehouse_bucket: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("s3_lakehouse_bucket", "s3_bucket_name")
+    )
     s3_bronze_bucket: str = "jobmarket-bronze-lakehouse"
     s3_silver_bucket: str = "jobmarket-silver-lakehouse"
     s3_gold_bucket: str = "jobmarket-gold-lakehouse"
+
+    @property
+    def s3_bucket_name(self) -> Optional[str]:
+        """Backward-compatible alias for canonical s3_lakehouse_bucket."""
+        return self.s3_lakehouse_bucket
 
 
 settings = Settings()
