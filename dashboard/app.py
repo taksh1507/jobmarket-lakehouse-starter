@@ -4,7 +4,14 @@ dashboard/app.py
 Main entrypoint for the JobMarket Intelligence interactive analytics dashboard.
 Configures layout, loads custom Lakehouse theme, manages data caching, and routes views.
 """
+import sys
 from pathlib import Path
+
+# Ensure project root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 import streamlit as st
 
 from dashboard.components.navigation import render_sidebar_navigation
@@ -88,3 +95,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

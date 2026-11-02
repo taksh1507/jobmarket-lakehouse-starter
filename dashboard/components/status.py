@@ -48,3 +48,4 @@ def render_lakehouse_status_bar(bundle: DataBundle) -> None:
     </div>
     """
     st.markdown(status_html, unsafe_allow_html=True)
+

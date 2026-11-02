@@ -4,6 +4,14 @@ dashboard/pages/hiring_trends.py
 Hiring Trends Page: Longitudinal posting velocity, peak hiring dates,
 and date-range filtering.
 """
+import sys
+from pathlib import Path
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 from datetime import datetime
 import pandas as pd
 import streamlit as st
@@ -82,3 +90,17 @@ def render_page(bundle: DataBundle) -> None:
         dataset_name="gold_daily_hiring_trends",
         generation_id=bundle.generation_id,
     )
+
+
+if __name__ == "__main__":
+    st.set_page_config(page_title="Hiring Trends - JobMarket Intelligence", page_icon="📈", layout="wide")
+    from dashboard.app import get_cached_data_bundle, inject_custom_styles
+    from dashboard.components.navigation import render_sidebar_navigation
+    from dashboard.components.status import render_lakehouse_status_bar
+
+    inject_custom_styles()
+    selected_page_key, selected_mode = render_sidebar_navigation()
+    bundle = get_cached_data_bundle(selected_mode)
+    render_lakehouse_status_bar(bundle)
+    render_page(bundle)
+

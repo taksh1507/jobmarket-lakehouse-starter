@@ -115,3 +115,4 @@ Stage 6 was completed with strict adherence to architectural contracts, zero clo
 ```bash
 streamlit run dashboard/app.py
 ```
+

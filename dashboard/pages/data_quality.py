@@ -4,6 +4,14 @@ dashboard/pages/data_quality.py
 Data Quality & Health Page: Automated validation reports, DQ score trends,
 contract adherence, and generation manifest inspection.
 """
+import sys
+from pathlib import Path
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 import streamlit as st
 
 from dashboard.components.charts import render_data_quality_trend_chart
@@ -91,3 +99,17 @@ def render_page(bundle: DataBundle) -> None:
             mime="application/json",
             key="dl_manifest",
         )
+
+
+if __name__ == "__main__":
+    st.set_page_config(page_title="Data Quality - JobMarket Intelligence", page_icon="🛡️", layout="wide")
+    from dashboard.app import get_cached_data_bundle, inject_custom_styles
+    from dashboard.components.navigation import render_sidebar_navigation
+    from dashboard.components.status import render_lakehouse_status_bar
+
+    inject_custom_styles()
+    selected_page_key, selected_mode = render_sidebar_navigation()
+    bundle = get_cached_data_bundle(selected_mode)
+    render_lakehouse_status_bar(bundle)
+    render_page(bundle)
+

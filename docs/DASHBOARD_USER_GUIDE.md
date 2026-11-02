@@ -112,3 +112,4 @@ You can switch to Demo Mode at any time using the **⚙️ Data Engine** radio t
 
 ### Q: Why are salary benchmarks in EUR and USD separated?
 **A:** Combining unstandardized salary numbers across currencies without point-in-time exchange rates produces misleading benchmarks. The dashboard enforces strict currency boundaries to preserve analytical fidelity.
+

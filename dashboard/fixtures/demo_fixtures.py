@@ -190,3 +190,4 @@ def get_demo_manifest() -> Dict[str, Any]:
         "mode": "demo_synthetic",
         "datasets": {k: {"records_count": len(v)} for k, v in generate_demo_gold_datasets().items()}
     }
+

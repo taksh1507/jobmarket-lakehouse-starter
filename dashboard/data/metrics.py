@@ -171,3 +171,4 @@ def compute_quality_score_summary(datasets: Dict[str, pd.DataFrame]) -> Dict[str
         "pass_rate_pct": pass_rate,
         "is_healthy": latest_score >= 75.0,
     }
+

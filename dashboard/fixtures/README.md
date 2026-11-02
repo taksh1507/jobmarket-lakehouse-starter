@@ -22,3 +22,4 @@ datasets = generate_demo_gold_datasets()
 - All 10 Gold dataset contracts are satisfied with 100% schema compliance.
 - No network or AWS calls required.
 - Clearly displays `[DEMO MODE]` status badge in dashboard header.
+

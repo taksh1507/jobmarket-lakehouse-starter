@@ -147,3 +147,4 @@ def test_compute_quality_score_summary():
     assert summary["evaluations_count"] == 2
     assert summary["pass_rate_pct"] == 100.0
     assert summary["is_healthy"] is True
+

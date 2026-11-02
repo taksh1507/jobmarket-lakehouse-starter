@@ -392,3 +392,4 @@ def render_source_reliability_chart(df: pd.DataFrame) -> go.Figure:
         yaxis_title="Metric Value",
     )
     return fig
+

@@ -328,3 +328,4 @@ def validate_gold_bundle(
         global_warnings=global_warnings,
         global_errors=global_errors,
     )
+

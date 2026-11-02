@@ -121,3 +121,4 @@ dashboard/
    - All exported CSV and JSON artifacts strictly omit internal credentials, AWS keys, and unmasked identifiers. AWS Account IDs are masked as `163362******`.
 3. **Deterministic Memory Management:**
    - Streamlit caching (`@st.cache_data(ttl=300)`) caches the loaded `DataBundle` in memory, avoiding redundant filesystem I/O across page switches.
+

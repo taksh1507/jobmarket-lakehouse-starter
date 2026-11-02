@@ -47,3 +47,4 @@ def render_styled_table(
             mime="text/csv",
             key=f"export_{dataset_name}_{title or 'table'}",
         )
+

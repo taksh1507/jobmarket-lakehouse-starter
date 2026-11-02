@@ -94,3 +94,4 @@ def test_filter_location_distribution():
     res = filter_location_distribution(df, search_term="germany", top_n=1)
     assert len(res) == 1
     assert res.iloc[0]["location"] == "Berlin, Germany"
+

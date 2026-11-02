@@ -79,3 +79,4 @@ def render_sidebar_navigation() -> Tuple[str, str]:
         )
 
     return selected_page_key, selected_mode
+

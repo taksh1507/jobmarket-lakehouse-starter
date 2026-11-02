@@ -48,3 +48,4 @@ def test_generate_export_filename():
 
     fname_json = generate_export_filename("manifest", "gold_gen_123", "json")
     assert fname_json.endswith(".json")
+
