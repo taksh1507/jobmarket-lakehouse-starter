@@ -153,7 +153,19 @@ class ChangeDetector:
             # Check timestamps to prevent regression from out-of-order batches
             in_ts = incoming.get("collected_at") or incoming.get("posted_at") or now
             ex_ts = existing.get("collected_at") or existing.get("posted_at") or datetime.min.replace(tzinfo=timezone.utc)
-            
+
+            # Safely parse strings to datetime if necessary
+            if isinstance(in_ts, str):
+                try:
+                    in_ts = datetime.fromisoformat(in_ts.replace("Z", "+00:00"))
+                except Exception:
+                    in_ts = now
+            if isinstance(ex_ts, str):
+                try:
+                    ex_ts = datetime.fromisoformat(ex_ts.replace("Z", "+00:00"))
+                except Exception:
+                    ex_ts = datetime.min.replace(tzinfo=timezone.utc)
+
             # Ensure timezone awareness
             if isinstance(in_ts, datetime) and in_ts.tzinfo is None:
                 in_ts = in_ts.replace(tzinfo=timezone.utc)

@@ -1,11 +1,14 @@
 """
 State checkpointing, per-source incremental watermarking, and partial failure recovery.
+Supports both local file persistence and durable S3 cloud checkpointing across ephemeral runners.
 """
+import io
 import json
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+import boto3
 from pydantic import BaseModel, Field
 
 from jobmarket.orchestration.models import (
@@ -44,13 +47,37 @@ class CheckpointManager:
     """
     Persists pipeline run checkpoints and per-source incremental watermarks
     to support auditability, failure recovery, and incremental CDC.
+    Supports durable cross-runner persistence in S3 when s3_bucket is provided.
     """
 
-    def __init__(self, checkpoint_dir: str = "data/checkpoints"):
+    def __init__(
+        self,
+        checkpoint_dir: str = "data/checkpoints",
+        s3_bucket: Optional[str] = None,
+        aws_profile: Optional[str] = None
+    ):
         self.checkpoint_dir = Path(checkpoint_dir)
         self.sources_dir = self.checkpoint_dir / "sources"
+        self.s3_bucket = s3_bucket
+        self.aws_profile = aws_profile
+        self._s3_client = None
+
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.sources_dir.mkdir(parents=True, exist_ok=True)
+
+    def _get_s3_client(self):
+        """Create or return authorized S3 client."""
+        if self._s3_client is not None:
+            return self._s3_client
+        try:
+            if self.aws_profile and self.aws_profile in boto3.Session().available_profiles:
+                session = boto3.Session(profile_name=self.aws_profile, region_name="us-east-1")
+            else:
+                session = boto3.Session(region_name="us-east-1")
+        except Exception:
+            session = boto3.Session(region_name="us-east-1")
+        self._s3_client = session.client("s3")
+        return self._s3_client
 
     # -------------------------------------------------------------------------
     # Pipeline Run Checkpoints
@@ -125,31 +152,56 @@ class CheckpointManager:
         """Path for source watermark checkpoint."""
         return self.sources_dir / f"{source}_checkpoint.json"
 
+    def get_s3_source_checkpoint_key(self, source: str) -> str:
+        """S3 object key for source watermark checkpoint."""
+        return f"checkpoints/sources/{source}_checkpoint.json"
+
     def load_source_checkpoint(self, source: str) -> Optional[SourceCheckpoint]:
         """
         Load persisted watermark checkpoint for an individual API source.
+        1. Checks local filesystem cache.
+        2. If missing and s3_bucket is configured, fetches durable checkpoint from S3.
         Returns None if no checkpoint exists (safe bootstrap).
         Fails safely on corrupt/schema-mismatched files.
         """
         path = self.get_source_checkpoint_path(source)
-        if not path.exists():
-            logger.debug(f"No existing watermark checkpoint for source '{source}'. Bootstrapping.")
-            return None
 
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                raw_data = json.load(f)
-
-            # Version compatibility check
-            version = raw_data.get("checkpoint_schema_version", "1.0.0")
-            if not version.startswith("1."):
-                logger.warning(f"Incompatible checkpoint version '{version}' for source '{source}'. Ignoring.")
+        # 1. Try local cache
+        if path.exists():
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    raw_data = json.load(f)
+                version = raw_data.get("checkpoint_schema_version", "1.0.0")
+                if not version.startswith("1."):
+                    logger.warning(f"Incompatible checkpoint version '{version}' for source '{source}'.")
+                    return None
+                return SourceCheckpoint.model_validate(raw_data)
+            except Exception as e:
+                logger.error(f"Failed to read local source checkpoint at {path}: {e}")
                 return None
 
-            return SourceCheckpoint.model_validate(raw_data)
-        except Exception as e:
-            logger.error(f"Failed to read/validate source checkpoint at {path}: {e}. Falling back to bootstrap.")
-            return None
+        # 2. Try durable S3 location if configured
+        if self.s3_bucket:
+            try:
+                s3 = self._get_s3_client()
+                s3_key = self.get_s3_source_checkpoint_key(source)
+                logger.info(f"Checking durable source checkpoint in s3://{self.s3_bucket}/{s3_key}")
+                resp = s3.get_object(Bucket=self.s3_bucket, Key=s3_key)
+                raw_data = json.loads(resp["Body"].read().decode("utf-8"))
+
+                # Cache locally for performance
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(raw_data, f, indent=2)
+
+                version = raw_data.get("checkpoint_schema_version", "1.0.0")
+                if not version.startswith("1."):
+                    return None
+                return SourceCheckpoint.model_validate(raw_data)
+            except Exception as e:
+                logger.debug(f"No durable S3 checkpoint found for '{source}' (or read failed: {e}). Bootstrapping.")
+                return None
+
+        return None
 
     def commit_source_checkpoint(
         self,
@@ -165,6 +217,7 @@ class CheckpointManager:
         """
         Atomically commits an updated watermark checkpoint for a source.
         Only called when downstream Silver Iceberg commit is confirmed durable.
+        Writes locally and syncs to S3 if s3_bucket is configured.
         """
         now = timestamp or datetime.now(timezone.utc)
         checkpoint = SourceCheckpoint(
@@ -180,18 +233,37 @@ class CheckpointManager:
             checkpoint_schema_version="1.0.0"
         )
 
+        payload_dict = checkpoint.model_dump_json_safe()
+
+        # 1. Local Atomic Write
         path = self.get_source_checkpoint_path(source)
         temp_path = path.with_suffix(".tmp")
         try:
             with open(temp_path, "w", encoding="utf-8") as f:
-                json.dump(checkpoint.model_dump_json_safe(), f, indent=2)
-            # Atomic rename
+                json.dump(payload_dict, f, indent=2)
             temp_path.replace(path)
-            logger.info(f"Committed durable watermark checkpoint for source '{source}' (run_id={run_id})")
+            logger.info(f"Committed local watermark checkpoint for source '{source}' (run_id={run_id})")
         except Exception as e:
-            logger.error(f"Failed to commit source checkpoint to {path}: {e}")
+            logger.error(f"Failed to commit source checkpoint locally to {path}: {e}")
             if temp_path.exists():
                 temp_path.unlink()
             raise
+
+        # 2. Durable Cloud S3 Write if configured
+        if self.s3_bucket:
+            try:
+                s3 = self._get_s3_client()
+                s3_key = self.get_s3_source_checkpoint_key(source)
+                s3.put_object(
+                    Bucket=self.s3_bucket,
+                    Key=s3_key,
+                    Body=json.dumps(payload_dict, indent=2).encode("utf-8"),
+                    ContentType="application/json"
+                )
+                logger.info(f"Committed durable watermark checkpoint to S3: s3://{self.s3_bucket}/{s3_key}")
+            except Exception as e:
+                logger.error(f"Failed to upload durable watermark checkpoint to S3: {e}")
+                # Local write succeeded; do not crash orchestrator post-commit, but raise warning
+                raise
 
         return checkpoint

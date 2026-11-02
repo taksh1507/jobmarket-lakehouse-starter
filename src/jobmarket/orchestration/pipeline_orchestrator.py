@@ -52,7 +52,18 @@ class PipelineOrchestrator:
         self.base_dir = Path(base_dir)
         self.reports_dir = Path(reports_dir)
         self.reports_dir.mkdir(parents=True, exist_ok=True)
-        self.checkpoint_manager = CheckpointManager(checkpoint_dir=checkpoint_dir)
+        target_s3_bucket = None
+        if self.config.storage_type.lower() == "s3":
+            try:
+                target_s3_bucket = self._resolve_s3_bucket()
+            except Exception:
+                target_s3_bucket = None
+
+        self.checkpoint_manager = CheckpointManager(
+            checkpoint_dir=checkpoint_dir,
+            s3_bucket=target_s3_bucket,
+            aws_profile=self.config.aws_profile or settings.aws_profile
+        )
         self.storage = self._init_storage()
 
     def _resolve_s3_bucket(self) -> str:
@@ -182,6 +193,24 @@ class PipelineOrchestrator:
                 report.error = f"Pipeline execution failed at stage(s): {', '.join(failed_stages)}"
             else:
                 report.status = "DRY_RUN_COMPLETED" if self.config.dry_run else "SUCCESS"
+                if not self.config.dry_run:
+                    # Advance durable source watermark checkpoints for successful sources
+                    ingestion_rec = report.stages.get(PipelineStage.INGESTION.value)
+                    successful_sources = (
+                        ingestion_rec.metadata.get("successful_sources", [])
+                        if ingestion_rec and ingestion_rec.metadata else []
+                    )
+                    cdc_summary = intermediate_state.get("silver_cdc_summary", {})
+                    for src in successful_sources:
+                        try:
+                            self.checkpoint_manager.commit_source_checkpoint(
+                                source=src,
+                                run_id=self.config.run_id,
+                                records_processed=report.metrics.raw_records_count,
+                            )
+                            logger.info(f"Committed source watermark checkpoint for source '{src}'")
+                        except Exception as chk_err:
+                            logger.warning(f"Could not commit source checkpoint for '{src}': {chk_err}")
 
         except Exception as e:
             logger.exception(f"Pipeline failed during execution: {e}")
@@ -442,6 +471,8 @@ class PipelineOrchestrator:
             "inserted_records": res.get("inserted_records", 0),
             "updated_records": res.get("updated_records", 0),
             "unchanged_records": res.get("unchanged_records", 0),
+            "closed_records": res.get("closed_records", 0),
+            "reopened_records": res.get("reopened_records", 0),
             "iceberg_tables_created": res.get("iceberg_tables_created", [])
         }
 
@@ -462,6 +493,7 @@ class PipelineOrchestrator:
         state["silver_records"] = pipeline._load_existing_records("silver_job_postings")
         state["runs_records"] = pipeline._load_existing_records("silver_ingestion_runs")
         state["quality_records"] = pipeline._load_existing_records("silver_data_quality")
+        state["silver_cdc_summary"] = res
 
         self.checkpoint_manager.save_checkpoint(report, state)
 

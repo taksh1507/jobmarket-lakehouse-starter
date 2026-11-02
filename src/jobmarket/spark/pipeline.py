@@ -16,6 +16,7 @@ import boto3
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from jobmarket.normalization.change_detector import ChangeDetector, ChangeClassification
 from jobmarket.spark.gold import build_all_gold_datasets
 from jobmarket.spark.transform import process_bronze_dataset
 
@@ -260,30 +261,20 @@ class LakehouseETLPipeline:
 
         # Load existing Silver postings to ensure incremental idempotency
         existing_postings = self._load_existing_records("silver_job_postings")
-        global_seen: Dict[str, Dict[str, Any]] = {j["canonical_job_id"]: j for j in existing_postings}
 
-        inserted_count = 0
-        updated_count = 0
-        unchanged_count = 0
+        reconcile_res = ChangeDetector.reconcile_batch(
+            incoming_postings=all_silver_postings,
+            existing_postings=existing_postings,
+            current_time=datetime.now(timezone.utc)
+        )
+        final_silver_postings = reconcile_res["reconciled_postings"]
+        cdc_counts = reconcile_res["classification_counts"]
 
-        for job in all_silver_postings:
-            cid = job["canonical_job_id"]
-            if cid not in global_seen:
-                global_seen[cid] = job
-                inserted_count += 1
-            else:
-                existing = global_seen[cid]
-                # Overlay new/normalized fields; update full record if content differs and collected_at is newer
-                if job.get("content_hash") != existing.get("content_hash"):
-                    if (job.get("collected_at") or datetime.min) >= (existing.get("collected_at") or datetime.min):
-                        global_seen[cid] = {**existing, **job}
-                        updated_count += 1
-                    else:
-                        unchanged_count += 1
-                else:
-                    unchanged_count += 1
-
-        final_silver_postings = list(global_seen.values())
+        inserted_count = cdc_counts[ChangeClassification.INSERTED.value]
+        updated_count = cdc_counts[ChangeClassification.UPDATED.value]
+        unchanged_count = cdc_counts[ChangeClassification.UNCHANGED.value]
+        closed_count = cdc_counts[ChangeClassification.CLOSED.value]
+        reopened_count = cdc_counts[ChangeClassification.REOPENED.value]
 
         # Deduplicate skills on (canonical_job_id, skill_name)
         existing_skills = self._load_existing_records("silver_job_skills")
@@ -335,6 +326,8 @@ class LakehouseETLPipeline:
             "inserted_records": inserted_count,
             "updated_records": updated_count,
             "unchanged_records": unchanged_count,
+            "closed_records": closed_count,
+            "reopened_records": reopened_count,
             "valid_records": len(all_silver_postings),
             "quarantined_records": len(all_quarantined),
             "duplicate_records": total_duplicates,
