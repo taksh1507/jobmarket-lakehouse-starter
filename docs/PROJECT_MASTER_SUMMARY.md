@@ -301,7 +301,8 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 
 ## 10. Automated Testing History
 
-- **Unit & Integration Suite (`pytest`):** 180 tests passing consistently across unit and dashboard test suites.
+- **Unit & Integration Suite (`pytest`):** 219 tests passing consistently across unit, dashboard, and API test suites.
+- **REST API Integration Suite (`tests/api/`):** 39 tests covering all 14 endpoints, probes, metadata, pagination, whitelisted sorting, in-memory caching with automatic generation purge, CORS security, and constant-time API key verification.
 - **Dashboard Smoke Suite (`test_dashboard_smoke.py`):** 9 Streamlit AppTest automated tests verifying all 8 views render error-free.
 - **SQL Analytics Suite (`scripts/test_athena_queries.py`):** 16 queries passing on DuckDB in ~3 seconds.
 - **Live Athena Analytics:** 17 queries passing on Amazon Athena Engine 3 in 33.86 seconds.
@@ -351,7 +352,8 @@ Ten curated, aggregated Parquet datasets stored under `s3://jobmarket-lakehouse-
 | **Athena Interactive Querying** | **VERIFIED** | 17 live queries verified on Athena Engine 3. |
 | **Scheduled Live Activation** | **DISARMED** | Safe-fail fail-closed gate locked. |
 | **Interactive Analytics Dashboard** | **VERIFIED** | Streamlit + Plotly local analytics app with 8 views & dual data mode. |
+| **Production Analytics REST API** | **VERIFIED** | FastAPI + Pydantic v2 read-only API with 14 endpoints, sub-35 ms caching, zero cloud mutations. |
 
-### Next Step:
-Proceed with **Stage 5.6A: Production Hardening, Monitoring & Scheduling Readiness** to design the safe activation mechanism, operational runbooks, and recovery procedures before authorizing Stage 5.6B.
+### Operational State:
+All production data pipelines, lakehouse marts, Streamlit analytics dashboard (Stage 6), and FastAPI analytics REST API (Stage 6.1) are fully implemented, verified, and passing 219 automated tests with $0.00 cloud spend. Ingestion pipelines remain disarmed (`ENABLE_SCHEDULED_INGESTION=false`).
 

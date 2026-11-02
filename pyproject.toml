@@ -32,13 +32,17 @@ dashboard = [
     "streamlit>=1.30.0",
     "plotly>=5.18.0",
 ]
+api = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+]
 
 [project.scripts]
 jobmarket = "jobmarket.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["jobmarket*", "dashboard*"]
+include = ["jobmarket*", "dashboard*", "api*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]

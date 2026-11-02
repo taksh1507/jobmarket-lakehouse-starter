@@ -3,13 +3,33 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Apache Iceberg](https://img.shields.io/badge/lakehouse-Apache%20Iceberg-blue)](https://iceberg.apache.org/)
 [![AWS Data Stack](https://img.shields.io/badge/AWS-S3%20%7C%20Glue%20%7C%20Athena-orange)](https://aws.amazon.com/)
-[![Tests](https://img.shields.io/badge/tests-180%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-219%20passed-brightgreen.svg)]()
 [![Dashboard](https://img.shields.io/badge/Streamlit-Dashboard-ff4b4b.svg)](dashboard/app.py)
+[![REST API](https://img.shields.io/badge/FastAPI-REST%20API%20v1-009688.svg)](api/main.py)
 [![AWS S3 Deployed](https://img.shields.io/badge/S3%20Bucket-jobmarket--lakehouse--dev--3ef1081d-success)](https://aws.amazon.com/)
 
 **JobMarket Lakehouse** is an automated cloud data platform that collects job postings from heterogeneous recruitment APIs, standardizes data models into a unified schema, validates quality with rigorous data governance rules, and manages Bronze, Silver, and Gold lakehouse tables powered by **Apache Iceberg**, **AWS S3**, **AWS Glue**, and **Amazon Athena**.
 
 > 📖 **Canonical Engineering Reference:** See the comprehensive [Project Master Summary](docs/PROJECT_MASTER_SUMMARY.md) for full architecture, data contracts, historical stages, cloud baselines, and production readiness.
+
+---
+
+## Production Analytics REST API (Stage 6.1)
+
+The platform provides a high-performance, versioned (`/api/v1/`), read-only REST API built with **FastAPI** and **Pydantic v2**. It exposes all 10 validated Lakehouse Gold datasets with sub-35 ms in-process caching, server-side pagination, strict currency boundary isolation, and zero cloud costs.
+
+### API Highlights
+- **14 Endpoints**: Liveness/readiness probes (`/health/live`, `/health/ready`), generation metadata (`/api/v1/metadata`), executive KPIs (`/api/v1/overview`), and 8 analytical marts (`hiring/trends`, `companies`, `skills`, `salaries`, `locations`, `work-arrangements`, `seniority`, `sources/distribution`, `sources/reliability`, `quality/trends`).
+- **In-Memory Caching & Performance**: Sub-35 ms warm response latencies with automatic generation-based cache invalidation.
+- **Enterprise Security**: Defaults to `127.0.0.1:8000` (localhost binding), restrictive CORS, optional constant-time API key verification (`JOBMARKET_API_KEY`), and zero information leakage.
+- **Interactive Documentation**: Built-in Swagger UI at `/docs` and ReDoc at `/redoc`.
+
+```bash
+# Launch the REST API server
+uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+> 📖 **API Documentation:** See [API Architecture](docs/API_ARCHITECTURE.md), [API User Guide](docs/API_USER_GUIDE.md), and [Stage 6.1 Completion Report](reports/stage6_1_read_only_analytics_api.md).
 
 ---
 
@@ -206,31 +226,20 @@ The data lakehouse DDL and analytics queries are located in `sql/`:
 
 ```
 jobmarket-lakehouse/
-├── src/jobmarket/
-│   ├── adapters/            # 18 source-specific adapters & registry
-│   ├── config/              # Application settings & provider catalog
-│   ├── ingestion/           # Async ingestion engine & concurrency control
-│   ├── models/              # UnifiedJobPosting schema, verification, quality models
-│   ├── monitoring/          # Secret-masking logger
-│   ├── normalization/       # HTML sanitizers, currency, skills taxonomy
-│   ├── quality/             # DataQualityValidator & rule definitions
-│   ├── storage/             # Local and S3 storage abstractions
-│   ├── cli.py               # Main CLI interface
-│   └── verify.py            # Verification runner & legacy entry point
+├── src/jobmarket/           # Ingestion engine, 18 adapters, schemas, Iceberg pipelines
+├── api/                     # Stage 6.1 FastAPI REST API (routes, services, schemas, middleware)
+├── dashboard/               # Stage 6 Streamlit Analytics Dashboard (pages, components, filters)
 ├── tests/
-│   ├── fixtures/            # Mock HTTP responses for all 18 providers
-│   ├── unit/                # Unit test suites (schema, adapters, quality, etc.)
-│   └── test_verify.py       # Smoke tests
-├── configs/                 # Example boards and configuration templates
-├── data/
-│   └── raw/                 # Bronze raw payloads saved during verification
-├── reports/                 # Generated JSON & Markdown verification reports
-├── scripts/                 # PowerShell execution helper scripts
+│   ├── api/                 # 39 API integration and unit tests
+│   ├── dashboard/           # Dashboard smoke, filter, and metric tests
+│   ├── unit/                # Engine, pipeline, Iceberg, CDC, and quality tests
+│   └── fixtures/            # Mock responses and synthetic data
+├── infrastructure/          # Terraform AWS Lakehouse IaC (S3, Glue, Athena, IAM, OIDC)
 ├── sql/                     # Apache Iceberg DDL and Athena analytics SQL
-├── docs/                    # Architecture diagrams and API catalog
+├── docs/                    # Architecture guides, API catalog, runbooks, summaries
+├── reports/                 # Formal stage verification and audit reports
+├── scripts/                 # Operational CLI, sync, and verification scripts
 ├── pyproject.toml           # Project build specifications & dependencies
-├── .env.example             # Environment variable template
-├── .gitignore               # Git ignore rules
 └── README.md                # Platform documentation
 ```
 

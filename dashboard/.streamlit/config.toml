@@ -15,3 +15,4 @@ enableXsrfProtection = true
 
 [client]
 showSidebarNavigation = false
+
