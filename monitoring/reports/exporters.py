@@ -62,11 +62,8 @@ class ReportExporter:
                 ])
         return path
 
-    def export_markdown(self, snapshot: MonitoringSnapshot) -> Path:
-        """Export human-readable Markdown summary report."""
-        filename = f"{snapshot.snapshot_id}.md"
-        path = self.output_dir / filename
-
+    def generate_markdown(self, snapshot: MonitoringSnapshot) -> str:
+        """Generate human-readable Markdown summary report as a string."""
         md_content = f"""# JobMarket Lakehouse — Operational Monitoring Report
 
 **Snapshot ID:** `{snapshot.snapshot_id}`  
@@ -105,8 +102,14 @@ class ReportExporter:
 - **Scheduled Ingestion:** DISARMED (`ENABLE_SCHEDULED_INGESTION=false`)
 - **Environment:** Local Offline Evaluation
 """
+        return md_content
+
+    def export_markdown(self, snapshot: MonitoringSnapshot) -> Path:
+        """Export human-readable Markdown summary report to file."""
+        filename = f"{snapshot.snapshot_id}.md"
+        path = self.output_dir / filename
+        md_content = self.generate_markdown(snapshot)
         with open(path, "w", encoding="utf-8") as f:
             f.write(md_content)
-
         return path
 

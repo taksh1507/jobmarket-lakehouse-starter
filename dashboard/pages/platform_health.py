@@ -5,8 +5,6 @@ Platform Health & Observability Page: End-to-end lakehouse subsystem health,
 Iceberg metadata integrity, source checkpoint status, active operational alerts,
 and FinOps guardrails.
 """
-from datetime import datetime, timezone
-import json
 from pathlib import Path
 import sys
 
@@ -24,7 +22,7 @@ from dashboard.data.loader import DataBundle
 from monitoring.engine import MonitoringEngine
 from monitoring.models import MonitoringSnapshot
 from monitoring.reports.exporters import ReportExporter
-from monitoring.severity import CheckStatus, MonitoringMode, SeverityLevel
+from monitoring.severity import CheckStatus, MonitoringMode
 
 
 @st.cache_data(ttl=60, show_spinner="Evaluating Platform Observability...")
@@ -146,7 +144,12 @@ def render_page(bundle: DataBundle) -> None:
         })
 
     obs_df = pd.DataFrame(obs_rows)
-    render_styled_table(obs_df)
+    render_styled_table(
+        obs_df,
+        title="Subsystem Observability Matrix",
+        dataset_name="platform_observations",
+        generation_id=bundle.generation_id,
+    )
 
     st.divider()
 
@@ -161,23 +164,30 @@ def render_page(bundle: DataBundle) -> None:
             file_name=f"{snapshot.snapshot_id}.json",
             mime="application/json",
             use_container_width=True,
+            key="btn_download_snapshot_json",
         )
     with c_exp2:
         exporter = ReportExporter()
-        md_path = exporter.export_markdown(snapshot)
-        with open(md_path, "r", encoding="utf-8") as f:
-            md_str = f.read()
+        md_str = exporter.generate_markdown(snapshot)
         st.download_button(
             label="📝 Download Health Audit Report (Markdown)",
             data=md_str,
             file_name=f"{snapshot.snapshot_id}.md",
             mime="text/markdown",
             use_container_width=True,
+            key="btn_download_audit_markdown",
         )
 
 
 if __name__ == "__main__":
-    from dashboard.data.loader import load_dashboard_data
-    b = load_dashboard_data(mode="demo")
-    render_page(b)
+    st.set_page_config(page_title="Platform Health & Ops - JobMarket Intelligence", page_icon="🛰️", layout="wide")
+    from dashboard.app import get_cached_data_bundle, inject_custom_styles
+    from dashboard.components.navigation import render_sidebar_navigation
+    from dashboard.components.status import render_lakehouse_status_bar
+
+    inject_custom_styles()
+    selected_page_key, selected_mode = render_sidebar_navigation()
+    bundle = get_cached_data_bundle(selected_mode)
+    render_lakehouse_status_bar(bundle)
+    render_page(bundle)
 

@@ -34,7 +34,15 @@ class APIHealthCollector:
                 res_live = client.get(live_url)
                 live_latency_ms = round((time.perf_counter() - t0) * 1000, 2)
 
+            is_our_api = False
             if res_live.status_code == 200:
+                try:
+                    payload = res_live.json()
+                    is_our_api = (payload.get("service") == "jobmarket-lakehouse-api") or ("status" in payload)
+                except Exception:
+                    is_our_api = False
+
+            if res_live.status_code == 200 and is_our_api:
                 # Latency check
                 if live_latency_ms > FASTAPI_LATENCY_CRITICAL_MS:
                     live_status = CheckStatus.CRITICAL
@@ -60,19 +68,36 @@ class APIHealthCollector:
                     )
                 )
             else:
-                observations.append(
-                    MonitoringObservation(
-                        check_id="check_api_liveness",
-                        check_name="FastAPI Liveness Probe (/health/live)",
-                        component="api",
-                        environment=environment,
-                        status=CheckStatus.CRITICAL,
-                        severity=SeverityLevel.HIGH,
-                        message=f"FastAPI /health/live returned unexpected status HTTP {res_live.status_code}.",
-                        evidence={"status_code": res_live.status_code, "latency_ms": live_latency_ms},
-                        duration_ms=live_latency_ms,
+                if not require_running:
+                    # In offline mode where API is optional, non-matching host port responses are marked NOT_APPLICABLE
+                    observations.append(
+                        MonitoringObservation(
+                            check_id="check_api_liveness",
+                            check_name="FastAPI Liveness Probe (/health/live)",
+                            component="api",
+                            environment=environment,
+                            status=CheckStatus.NOT_APPLICABLE,
+                            severity=SeverityLevel.INFO,
+                            message=f"FastAPI Lakehouse API not active on {self.base_url} (received HTTP {res_live.status_code} from host port; offline evaluation profile).",
+                            evidence={"status_code": res_live.status_code, "latency_ms": live_latency_ms},
+                            duration_ms=live_latency_ms,
+                        )
                     )
-                )
+                    return observations
+                else:
+                    observations.append(
+                        MonitoringObservation(
+                            check_id="check_api_liveness",
+                            check_name="FastAPI Liveness Probe (/health/live)",
+                            component="api",
+                            environment=environment,
+                            status=CheckStatus.CRITICAL,
+                            severity=SeverityLevel.HIGH,
+                            message=f"FastAPI /health/live returned unexpected status HTTP {res_live.status_code}.",
+                            evidence={"status_code": res_live.status_code, "latency_ms": live_latency_ms},
+                            duration_ms=live_latency_ms,
+                        )
+                    )
 
         except (httpx.ConnectError, httpx.TimeoutException) as e:
             # If API is intentionally stopped and not required running, report NOT_APPLICABLE / UNKNOWN

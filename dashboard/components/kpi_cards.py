@@ -4,7 +4,16 @@ dashboard/components/kpi_cards.py
 Styled KPI Metric Cards rendered via HTML/CSS or Streamlit metric components.
 Ensures responsive layouts, dark lakehouse palette, and clean numerical formatting.
 """
+from pathlib import Path
+import sys
 from typing import Any, Optional
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+# pyrefly: ignore[missing-import]
 import streamlit as st
 
 
@@ -17,11 +26,19 @@ def render_kpi_card(
 ) -> None:
     """
     Render a single styled KPI card.
-    badge_type in ['info', 'fresh', 'aging', 'stale']
+    badge_type supports ['info', 'fresh', 'aging', 'stale', 'healthy', 'warning', 'critical']
     """
     badge_html = ""
     if badge:
-        cls_name = f"status-badge-{badge_type}" if badge_type in ["fresh", "aging", "stale"] else "status-badge-info"
+        bt = str(badge_type).lower()
+        if bt in ["fresh", "healthy", "pass", "success", "ok"]:
+            cls_name = "status-badge-fresh"
+        elif bt in ["aging", "warning", "warn"]:
+            cls_name = "status-badge-aging"
+        elif bt in ["stale", "critical", "fail", "error"]:
+            cls_name = "status-badge-stale"
+        else:
+            cls_name = "status-badge-info"
         badge_html = f'<div style="margin-top: 6px;"><span class="{cls_name}">{badge}</span></div>'
 
     sub_html = f'<div class="kpi-subtitle">{subtitle}</div>' if subtitle else ""

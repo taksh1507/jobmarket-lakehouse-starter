@@ -4,9 +4,17 @@ dashboard/components/charts.py
 Interactive Plotly chart builders styled for the dark navy lakehouse theme.
 Includes accessible contrast, responsive layout, clear tooltips, and meaningful empty states.
 """
+from pathlib import Path
+import sys
 from typing import Optional
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
 import pandas as pd
-import plotly.express as px
+# pyrefly: ignore[missing-import]
 import plotly.graph_objects as go
 
 from dashboard.config import THEME

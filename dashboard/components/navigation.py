@@ -4,7 +4,16 @@ dashboard/components/navigation.py
 Sidebar navigation and application control panel for JobMarket Intelligence.
 Handles page routing, data mode switching, and lakehouse pipeline metadata display.
 """
+from pathlib import Path
+import sys
 from typing import Tuple
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+# pyrefly: ignore[missing-import]
 import streamlit as st
 
 from dashboard.config import APP_ATTRIBUTION, APP_SUBTITLE, APP_TITLE, APP_VERSION, PAGES

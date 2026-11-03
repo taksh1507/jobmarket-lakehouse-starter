@@ -5,7 +5,16 @@ Header status bar component displaying Lakehouse pipeline generation,
 freshness badge, data source mode, and data quality health.
 """
 from datetime import datetime
+from pathlib import Path
+import sys
 from typing import Optional
+
+# Ensure repository root is in sys.path
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+# pyrefly: ignore[missing-import]
 import streamlit as st
 
 from dashboard.data.loader import DataBundle
