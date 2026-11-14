@@ -279,3 +279,17 @@ jobmarket-lakehouse/
 4. Deploy AWS Glue Crawler to auto-register schemas in AWS Glue Data Catalog.
 5. Implement PySpark transformations to process Bronze JSON into Silver Iceberg Parquet.
 6. Configure Apache Airflow DAGs for scheduled daily incremental extraction.
+
+## Audit regression verification
+
+```bash
+python -m pip install -e ".[dev,analytics,api]"
+python -m pytest tests/unit tests/api -q
+```
+
+The API tests use the project's labeled offline demo datasets. They do not query
+AWS or create production evidence. `tests/` is an explicit package so API test
+names do not shadow the application. The full `python -m pytest tests -q` run
+also includes monitoring checks that currently expect generated local pipeline
+artifacts; a fresh clone does not include those ignored files. See `docs/audits/`
+for actual results and limitations.
