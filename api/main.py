@@ -29,6 +29,7 @@ from api.exceptions import JobMarketAPIException
 from api.middleware import RequestLoggingMiddleware
 from api.routes import (
     companies,
+    dashboard,
     geography,
     health,
     hiring,
@@ -170,6 +171,7 @@ def create_app() -> FastAPI:
     app.include_router(geography.router)
     app.include_router(sources.router)
     app.include_router(quality.router)
+    app.include_router(dashboard.router)
 
     return app
 

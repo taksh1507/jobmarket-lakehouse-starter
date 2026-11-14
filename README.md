@@ -279,3 +279,15 @@ jobmarket-lakehouse/
 4. Deploy AWS Glue Crawler to auto-register schemas in AWS Glue Data Catalog.
 5. Implement PySpark transformations to process Bronze JSON into Silver Iceberg Parquet.
 6. Configure Apache Airflow DAGs for scheduled daily incremental extraction.
+
+## Reference Web Dashboard (React + TypeScript)
+
+A dedicated SaaS-style frontend now complements the preserved Streamlit dashboard. It connects to the existing FastAPI services and adds responsive overview/detail routes, reporting filters, isolated salary currencies, persisted monitoring, CSV/JSON exports, and explicit demo/unavailable states.
+
+See [Web Dashboard Setup and Architecture](docs/WEB_DASHBOARD.md) for verified commands, authentication, data boundaries, testing and deployment, and [Implementation Report](docs/WEB_DASHBOARD_IMPLEMENTATION.md) for screenshots and results.
+
+## Existing S3 Data and Automatic Refresh
+
+The API defaults to live mode and refuses synthetic fallback. The intended source is the existing AWS/PySpark pipeline and its S3 Gold generations. The existing read-only S3 synchronizer populates the dashboard cache; the API detects promoted generations and the dashboard polls for updates. An optional public-provider collector is included but stopped and is not required for the existing deployment.
+
+See [Real Data Operation and Activation](docs/LIVE_DATA.md) for the S3 connection, startup and readiness checks. This cloud workspace has no AWS authentication configured, so the existing cloud data has not yet been read here.

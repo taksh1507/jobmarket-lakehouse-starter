@@ -20,7 +20,7 @@ API_HOST = os.getenv("JOBMARKET_API_HOST", "127.0.0.1")
 API_PORT = int(os.getenv("JOBMARKET_API_PORT", "8000"))
 
 # Data Mode: 'local' (default), 'demo', 's3_synced'
-DATA_MODE = os.getenv("JOBMARKET_DATA_MODE", "local").lower()
+DATA_MODE = os.getenv("JOBMARKET_DATA_MODE", "live").lower()
 
 # In-Memory Cache TTL (in seconds)
 CACHE_TTL_SECONDS = int(os.getenv("JOBMARKET_API_CACHE_TTL_SECONDS", "300"))
