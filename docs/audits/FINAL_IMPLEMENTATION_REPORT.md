@@ -32,4 +32,4 @@ and `docs/audits/`.
 
 No database migration, dependency-version change, UI redesign, cloud action or measured performance optimization was performed. Further work must make monitoring tests self-contained using isolated, explicitly labeled fixtures and assess integration behavior; it must not fabricate healthy production evidence.
 
-Pull request: pending creation.
+Pull request: https://github.com/taksh1507/jobmarket-lakehouse-starter/pull/1
