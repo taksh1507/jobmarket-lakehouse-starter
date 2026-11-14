@@ -456,6 +456,13 @@ main {
   background: #dff8ed;
   color: #006322;
 }
+.badge .muted {
+  color: inherit;
+}
+.salary-scroll {
+  max-height: 150px;
+  overflow: auto;
+}
 .badge.amber {
   background: #fff1d7;
   color: #805000;

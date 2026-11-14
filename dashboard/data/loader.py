@@ -136,6 +136,8 @@ def load_dashboard_data(mode: Optional[str] = None) -> DataBundle:
                 synced_ts = parse_iso_timestamp(current_info.get("last_synced_at"))
 
                 validation = validate_gold_bundle(datasets, manifest)
+                if manifest.get("generation_id") != gen_id:
+                    raise ValueError("Pointer and manifest generation IDs differ")
                 return DataBundle(
                     datasets=datasets,
                     manifest=manifest,
@@ -146,6 +148,8 @@ def load_dashboard_data(mode: Optional[str] = None) -> DataBundle:
                     validation_report=validation,
                 )
         except Exception as e:
+            if resolved_mode in ("live", "s3_synced"):
+                raise ValueError("Active real generation pointer could not be loaded") from e
             logger.error(f"Failed to load from current.json pointer: {e}. Falling back to data/gold.")
 
     # 3. Direct Local Fallback (data/gold)
@@ -166,6 +170,8 @@ def load_dashboard_data(mode: Optional[str] = None) -> DataBundle:
             validation_report=validation,
         )
 
-    # 4. Ultimate Fallback -> Demo Mode
+    if resolved_mode in ("live", "s3_synced"):
+        raise ValueError("No validated real Gold generation is available")
+    # Preserve the legacy Streamlit local-mode behavior.
     logger.warning("No local datasets found! Falling back to DEMO mode fixtures.")
     return load_dashboard_data(mode="demo")

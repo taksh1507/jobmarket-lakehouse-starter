@@ -4,6 +4,7 @@ Supports loading from real AWS S3 Bronze payloads or local raw files.
 Executes transformations, deduplication, Iceberg table creation, and Gold analytics generation.
 """
 import json
+import hashlib
 import logging
 import os
 import time
@@ -476,24 +477,43 @@ class LakehouseETLPipeline:
             arrow_table = pa.Table.from_pylist(records)
             pq.write_table(arrow_table, target_parquet, compression="zstd")
         else:
-            empty_table = pa.table({"placeholder": pa.array([], type=pa.string())})
+            # Genuine empty analytical marts must retain their declared schema.
+            from dashboard.data.validator import GOLD_SCHEMAS
+            contract = GOLD_SCHEMAS.get(dataset_name, {})
+            columns = {}
+            for column in contract.get("required_columns", ["placeholder"]):
+                if column == "active_sources":
+                    kind = pa.list_(pa.string())
+                elif column == "pass_threshold":
+                    kind = pa.bool_()
+                elif column in ("posting_date", "evaluation_date"):
+                    kind = pa.date32()
+                elif column in contract.get("numeric_non_negative", []):
+                    kind = pa.float64()
+                else:
+                    kind = pa.string()
+                columns[column] = pa.array([], type=kind)
+            empty_table = pa.table(columns)
             pq.write_table(empty_table, target_parquet, compression="zstd")
 
+        artifact = {"sha256": hashlib.sha256(target_parquet.read_bytes()).hexdigest()}
         # Upload to S3 if storage_mode is s3 and sync_catalog is True
         if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
             try:
                 s3_client = self._get_s3_client()
                 s3_key = f"gold/{dataset_name}/{dataset_name}.parquet"
-                s3_client.put_object(
+                response = s3_client.put_object(
                     Bucket=self.s3_bucket,
                     Key=s3_key,
                     Body=target_parquet.read_bytes(),
                     ContentType="application/octet-stream"
                 )
+                artifact["version_id"] = response.get("VersionId")
                 logger.info(f"Published Gold dataset to S3: s3://{self.s3_bucket}/{s3_key}")
             except Exception as e:
                 logger.error(f"Failed to upload Gold dataset {dataset_name} to S3: {e}")
                 raise
+        return artifact
 
     def _publish_all_gold_datasets(
         self,
@@ -517,9 +537,10 @@ class LakehouseETLPipeline:
         for name, records in gold_datasets.items():
             if not isinstance(records, list):
                 raise ValueError(f"Gold dataset {name} must be a list, got {type(records)}")
-            self._write_gold_dataset(name, records)
+            artifact = self._write_gold_dataset(name, records) or {}
             target_parquet = self.gold_dir / f"{name}.parquet"
             manifest_data["datasets"][name] = {
+                **artifact,
                 "records_count": len(records),
                 "file_size_bytes": target_parquet.stat().st_size if target_parquet.exists() else 0
             }

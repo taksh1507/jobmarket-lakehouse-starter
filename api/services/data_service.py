@@ -6,7 +6,7 @@ Ensures generation consistency, atomic reloads, and fallback protection.
 """
 import logging
 from typing import Optional
-from threading import Lock
+from threading import RLock
 import time
 from dashboard.config import CURRENT_JSON, LOCAL_GOLD_DIR
 
@@ -22,20 +22,24 @@ class DataService:
         self._mode = (mode or DATA_MODE).lower()
         self._active_bundle: Optional[DataBundle] = None
         self._is_ready: bool = False
-        self._lock = Lock()
+        self._lock = RLock()
         self._generation_marker = None
         self._last_refresh_check = 0.0
         self.reload(self._mode)
 
     def _refresh_if_changed(self):
+        with self._lock:
+            self._refresh_locked()
+
+    def _refresh_locked(self):
         if self._mode == "demo" or time.monotonic() - self._last_refresh_check < 1:
             return
         self._last_refresh_check = time.monotonic()
         paths = [CURRENT_JSON, LOCAL_GOLD_DIR / "latest_generation.json"]
         marker = tuple((str(path), path.stat().st_mtime_ns if path.exists() else None) for path in paths)
         if marker != self._generation_marker:
-            self._generation_marker = marker
-            self.reload(self._mode)
+            if self.reload(self._mode):
+                self._generation_marker = marker
 
     @property
     def is_ready(self) -> bool:

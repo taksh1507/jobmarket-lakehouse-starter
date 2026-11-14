@@ -1,0 +1,8 @@
+{
+  "planning": "deep",
+  "context_depth": "dependency",
+  "verification_depth": "impact",
+  "delegation": "none",
+  "reason_codes": ["existing-cloud-data", "atomic-promotion", "publication-preparation"],
+  "scope": "Dashboard, Gold cache synchronization, tests and deployment preparation; no ingestion, infrastructure replacement or cloud writes"
+}

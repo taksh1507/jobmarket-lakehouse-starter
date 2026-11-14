@@ -19,6 +19,17 @@ def get_web_bundle(mode: Optional[Literal["demo", "local"]] = None) -> DataBundl
 router = APIRouter(prefix="/api/v1", tags=["Web Dashboard"], dependencies=[Depends(verify_api_key)])
 
 
+@router.get("/sync/status")
+def sync_status():
+    """Persisted S3 sync status; read-only and independent of analytics readiness."""
+    from dashboard.config import CACHE_DIR
+    path = CACHE_DIR / "s3_refresh_status.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"state": "NOT_STARTED", "last_success_at": None, "last_error": None}
+
+
 @router.get("/dashboard", response_model=DashboardResponse)
 def dashboard(mode: Optional[Literal["demo", "local"]] = None,
               start_date: Optional[date] = None, end_date: Optional[date] = None,

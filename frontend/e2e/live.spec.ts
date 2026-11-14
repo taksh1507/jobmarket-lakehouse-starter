@@ -46,7 +46,7 @@ test("default dashboard refuses demo fallback when public ingestion is blocked",
   await expect(page.getByText(/NETWORK_POLICY/).first()).toBeVisible();
   await expect(page.locator(".kpi-value")).toHaveCount(0);
   await page.screenshot({
-    path: "../docs/screenshots/live-network-blocked.png",
+    path: "test-results/live-network-blocked.png",
     fullPage: true,
   });
 });

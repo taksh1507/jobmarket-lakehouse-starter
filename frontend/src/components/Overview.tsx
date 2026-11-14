@@ -192,6 +192,7 @@ export function SalariesPanel({
         </select>
       }
     >
+      <div className="salary-scroll" tabIndex={0} role="region" aria-label="Salary benchmarks">
       <table className="compact-table salary-table">
         <thead>
           <tr>
@@ -214,6 +215,7 @@ export function SalariesPanel({
           ))}
         </tbody>
       </table>
+      </div>
       {!rows.length && <Empty>No benchmarks in {currency}.</Empty>}
     </Panel>
   );

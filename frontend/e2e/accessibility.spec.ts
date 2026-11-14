@@ -22,7 +22,7 @@ for (const scenario of ["overview", "settings", "mobile", "dark"])
       );
     await page.goto(scenario === "settings" ? "/settings" : "/overview");
     await expect(
-      page.getByText("Demo Data · synthetic fixtures", { exact: true }),
+      page.locator(".badge").filter({hasText: "Demo Data · synthetic fixtures"}),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", {

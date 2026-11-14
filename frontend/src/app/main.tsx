@@ -46,6 +46,7 @@ import {
   useDashboard,
   useMonitoring,
   useLiveStatus,
+  useSyncStatus,
 } from "../hooks/useDashboard";
 import { Badge, Empty, ErrorBoundary } from "../components/ui";
 import { dateLabel } from "../utils/format";
@@ -106,6 +107,7 @@ function App() {
   const q = useDashboard(prefs.mode, currency, range, prefs.refresh);
   const mon = useMonitoring();
   const live = useLiveStatus();
+  const sync = useSyncStatus();
   const lastAutomaticRange = useRef({ start: "", end: "" });
   const data = q.data;
   useEffect(() => {
@@ -571,7 +573,14 @@ function App() {
             </div>
             <span>Dates filter hiring · other panels show full generation</span>
           </div>
-          {prefs.mode !== "demo" && data?.data_mode !== "demo" && live.data && (
+          {data?.data_mode === "s3_synced" && (
+            <details className="live-provenance">
+              <summary>S3 Gold synchronization: {sync.data?.state || "status unavailable"}</summary>
+              <p>Generation: {data.generation_id}. Last successful sync: {sync.data?.last_success_at || "not recorded by worker"}.</p>
+              <p>Last error: {sync.data?.last_error || "none recorded"}. Polling interval: {sync.data?.interval_seconds ?? "unavailable"} seconds. Browser refresh reads the API only.</p>
+            </details>
+          )}
+          {prefs.mode !== "demo" && data?.data_mode !== "demo" && live.data?.enabled && (
             <details
               className={
                 "live-provenance " +

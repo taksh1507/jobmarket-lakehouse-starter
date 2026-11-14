@@ -1,5 +1,13 @@
 # Reference dashboard frontend
 
+Current AWS connection, verification evidence and production preparation are in
+[Live Data](LIVE_DATA.md), [Publication](PUBLICATION.md) and the
+[integration report](../reports/dashboard-integration.md). Older cloud-workspace
+test results below are historical; the local S3 connection is now verified.
+
+Playwright now defaults to its installed browser; use `npx playwright install
+chromium` or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to installed Chrome.
+
 The React frontend in `frontend/` reconstructs the supplied dashboard reference. It adds a separate web application and preserves the Streamlit app, the Bronze–Silver–Gold pipeline, and Stage 7 monitoring. The sidebar, header, five KPI cards, and three analytics rows use centralized CSS tokens and locally bundled Inter fonts. Lucide icons, Recharts, D3 geography, React Router, TanStack Query, and TanStack Table provide the interactive components. Custom CSS supplies the exact grid geometry without framework widget overrides.
 
 ## Run locally

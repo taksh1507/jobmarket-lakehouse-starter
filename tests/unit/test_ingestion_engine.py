@@ -10,6 +10,8 @@ from jobmarket.ingestion.engine import IngestionEngine
 from jobmarket.storage.local import LocalStorageBackend
 from jobmarket.storage.s3 import S3StorageBackend
 
+pytestmark = pytest.mark.usefixtures("isolated_greenhouse_transport")
+
 
 @pytest.mark.asyncio
 async def test_ingest_source_local():

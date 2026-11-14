@@ -175,7 +175,7 @@ for (const [width, height] of [
       await page.keyboard.press("Escape");
     }
     await page.screenshot({
-      path: `../docs/screenshots/overview-${width}.png`,
+      path: `test-results/overview-${width}.png`,
       fullPage: true,
     });
   });

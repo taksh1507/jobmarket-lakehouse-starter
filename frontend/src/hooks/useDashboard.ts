@@ -44,3 +44,12 @@ export function useLiveStatus() {
     retry: 1,
   });
 }
+
+export function useSyncStatus() {
+  return useQuery({
+    queryKey: ["sync-status"],
+    queryFn: ({ signal }) => request<{state: string; last_success_at?: string | null; last_error?: string | null; next_attempt_at?: string; interval_seconds?: number}>("/api/v1/sync/status", signal),
+    refetchInterval: 30000,
+    retry: 1,
+  });
+}

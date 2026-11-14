@@ -6,7 +6,6 @@ A failed source or quality check leaves the last good generation untouched.
 import argparse
 import asyncio
 from datetime import datetime, timezone, timedelta
-import fcntl
 import hashlib
 import json
 import logging
@@ -171,6 +170,9 @@ class LiveRefresh:
 
 
 def main():
+    # The optional collector is not used by the S3 deployment. Import its
+    # POSIX process lock only when explicitly starting this collector.
+    import fcntl
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--interval", type=int, default=21600, help="Refresh seconds (default six hours; minimum 900).")

@@ -1,5 +1,10 @@
 # Web dashboard implementation report
 
+This report describes the earlier cloud workspace. Current AWS reconciliation,
+validation and publication blockers are recorded in the
+[integration report](../reports/dashboard-integration.md) and
+[Live Data](LIVE_DATA.md); those supersede earlier connection/test status below.
+
 ## Result
 
 Implemented a React + TypeScript dashboard alongside the preserved Streamlit application. All twelve sidebar destinations resolve to styled, functional routes. The overview recreates the reference shell, compact five-KPI row, three analytics rows, line/area chart, skill bars, workplace donut, tables, geography and operational cards. It reads existing FastAPI analytics services through typed web composition endpoints. The sole change to an existing analytics calculation path fixes scalar/null serialization before array handling; the ingestion, lakehouse, Terraform and monitoring engine source remain unchanged.
