@@ -15,7 +15,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 import streamlit as st
 
 from dashboard.components.navigation import render_sidebar_navigation
-from dashboard.components.status import render_lakehouse_status_bar
+from dashboard.components.status import render_data_source_banner, render_lakehouse_status_bar
 from dashboard.config import APP_TITLE
 from dashboard.data.loader import DataBundle, load_dashboard_data
 from dashboard.pages import (
@@ -73,6 +73,7 @@ def main() -> None:
 
     # Header Status Bar
     render_lakehouse_status_bar(bundle)
+    render_data_source_banner(bundle)
 
     # Page Router Dispatch
     PAGE_ROUTER = {

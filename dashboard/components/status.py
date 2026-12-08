@@ -58,3 +58,30 @@ def render_lakehouse_status_bar(bundle: DataBundle) -> None:
     """
     st.markdown(status_html, unsafe_allow_html=True)
 
+
+def render_data_source_banner(bundle: DataBundle) -> None:
+    """Tell the viewer plainly whether they are looking at real or synthetic data."""
+    if bundle.cache_mode == "demo":
+        st.warning(
+            "Showing **synthetic demo data** (deterministic fixtures), not real job postings. "
+            "Run the ingestion pipeline to populate live data.",
+            icon="🧪",
+        )
+        return
+
+    postings = None
+    volume = bundle.datasets.get("gold_company_hiring_volume")
+    if volume is not None and not volume.empty and "total_postings" in volume.columns:
+        postings = int(volume["total_postings"].sum())
+    generated = (
+        bundle.generation_timestamp.strftime("%Y-%m-%d %H:%M UTC")
+        if bundle.generation_timestamp
+        else "unknown time"
+    )
+    count_text = f"{postings:,} postings across " if postings is not None else ""
+    st.success(
+        f"Showing **live data** from public job-board APIs: {count_text}"
+        f"{len(bundle.datasets)} gold marts, generated {generated}.",
+        icon="✅",
+    )
+

@@ -4,6 +4,7 @@ dashboard/components/navigation.py
 Sidebar navigation and application control panel for JobMarket Intelligence.
 Handles page routing, data mode switching, and lakehouse pipeline metadata display.
 """
+import os
 from pathlib import Path
 import sys
 from typing import Tuple
@@ -74,6 +75,11 @@ def render_sidebar_navigation() -> Tuple[str, str]:
         if st.button("🔄 Reload Data Cache", use_container_width=True):
             st.cache_data.clear()
             st.rerun()
+
+        # Link to the REST API serving the same gold marts (optional)
+        api_url = os.getenv("JOBMARKET_API_URL", "").rstrip("/")
+        if api_url.startswith(("http://", "https://")):
+            st.markdown(f"[🔌 REST API docs]({api_url}/docs)")
 
         # Sidebar Footer
         st.markdown(
