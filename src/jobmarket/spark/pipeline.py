@@ -372,7 +372,7 @@ class LakehouseETLPipeline:
             tbl = pq.read_table(parquet_files[-1])
             return tbl.to_pylist()
         except Exception as e:
-            logger.debug(f"Could not load existing records for {table_name}: {e}")
+            logger.warning(f"Could not load existing records for {table_name} from {parquet_files[-1]}: {e}")
             return []
 
     def _write_iceberg_table(self, table_name: str, records: List[Dict[str, Any]], partition_field: Optional[str] = None):
