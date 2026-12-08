@@ -1,0 +1,14 @@
+{
+  "per_board_cap": 40,
+  "greenhouse": {
+    "stripe": "Stripe", "airbnb": "Airbnb", "databricks": "Databricks", "cloudflare": "Cloudflare",
+    "datadog": "Datadog", "figma": "Figma", "discord": "Discord", "reddit": "Reddit",
+    "coinbase": "Coinbase", "pinterest": "Pinterest", "twilio": "Twilio", "mongodb": "MongoDB",
+    "gitlab": "GitLab", "robinhood": "Robinhood", "lyft": "Lyft", "dropbox": "Dropbox",
+    "asana": "Asana", "anthropic": "Anthropic", "instacart": "Instacart", "vercel": "Vercel"
+  },
+  "lever": {
+    "plaid": "Plaid", "spotify": "Spotify", "palantir": "Palantir",
+    "mistral": "Mistral AI", "outreach": "Outreach", "weave": "Weave"
+  }
+}

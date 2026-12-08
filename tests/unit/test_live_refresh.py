@@ -20,7 +20,7 @@ def handler(request):
 @pytest.mark.asyncio
 async def test_real_pipeline_projection_and_atomic_generation(tmp_path):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        status=await LiveRefresh(tmp_path,client=client).refresh()
+        status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='LIVE', status
     assert status['records']==2
     pointer=json.loads((tmp_path/'current.json').read_text())
@@ -47,7 +47,7 @@ async def test_network_failure_never_publishes_or_overwrites_last_good(tmp_path)
     def denied(request):
         raise httpx.ProxyError('403 Forbidden')
     async with httpx.AsyncClient(transport=httpx.MockTransport(denied)) as client:
-        status=await LiveRefresh(tmp_path,client=client).refresh()
+        status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='BLOCKED'
     assert pointer.read_bytes()==before
     assert all('NETWORK_POLICY' in s['error'] for s in status['sources'])
@@ -60,7 +60,7 @@ async def test_partial_feed_failure_retains_generation(tmp_path):
         if request.url.host=='remotive.com':return httpx.Response(503)
         return handler(request)
     async with httpx.AsyncClient(transport=httpx.MockTransport(partial)) as client:
-        status=await LiveRefresh(tmp_path,client=client).refresh()
+        status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='BLOCKED'
     assert not (tmp_path/'current.json').exists()
     assert len(list((tmp_path/'bronze').rglob('payload.json')))==1
@@ -95,11 +95,11 @@ def test_existing_api_auto_reloads_new_atomic_pointer(monkeypatch, tmp_path):
 @pytest.mark.asyncio
 async def test_failed_refresh_retains_successful_generation_and_reports_degraded(tmp_path):
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        first=await LiveRefresh(tmp_path,client=client).refresh()
+        first=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     pointer=(tmp_path/'current.json').read_bytes()
     def failed(request):return httpx.Response(503)
     async with httpx.AsyncClient(transport=httpx.MockTransport(failed)) as client:
-        status=await LiveRefresh(tmp_path,client=client).refresh()
+        status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='DEGRADED'
     assert status['last_success_at']==first['last_success_at']
     assert status['generation_id']==first['generation_id']
@@ -115,7 +115,7 @@ async def test_quality_gate_blocks_publication_without_weakening_rules(tmp_path)
             job.update(title='Accountant',description='Payroll',tags=[])
         return httpx.Response(200,json=body)
     async with httpx.AsyncClient(transport=httpx.MockTransport(missing_skills)) as client:
-        status=await LiveRefresh(tmp_path,client=client).refresh()
+        status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='BLOCKED'
     assert 'quality gate' in status['message']
     assert not (tmp_path/'current.json').exists()

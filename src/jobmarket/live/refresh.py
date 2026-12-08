@@ -27,7 +27,14 @@ from jobmarket.spark.pipeline import LakehouseETLPipeline
 
 ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CACHE = ROOT / ".cache" / "jobmarket"
-PUBLIC_SOURCES = ("arbeitnow", "remotive")
+PUBLIC_SOURCES = ("arbeitnow", "remotive", "himalayas")
+REQUIRED_SOURCES = ("arbeitnow", "remotive")  # must succeed; other feeds and boards are best-effort
+BOARDS_FILE = ROOT / "configs" / "live_boards.json"
+
+
+def load_boards(path: Path = BOARDS_FILE) -> dict:
+    """Company boards for Greenhouse/Lever: {"per_board_cap": n, "greenhouse": {slug: name}, "lever": {...}}."""
+    return read_json(path)
 logger = logging.getLogger("jobmarket.live")
 
 
@@ -54,12 +61,53 @@ def read_json(path: Path):
 
 class LiveRefresh:
     def __init__(self, cache: Path = DEFAULT_CACHE, interval: int = 21600,
-                 max_records: int = 1000, client: httpx.AsyncClient | None = None):
+                 max_records: int = 1000, client: httpx.AsyncClient | None = None,
+                 sources: tuple = PUBLIC_SOURCES, boards: dict | None = None):
+        self.sources = tuple(sources)
+        self.boards = load_boards() if boards is None else boards
         self.cache = Path(cache).resolve()
         self.interval = interval
         self.max_records = max_records
         self.client = client
         self.state_path = self.cache / "live_status.json"
+
+    async def _fetch_boards(self, client, status, payloads, generation):
+        """Fetch configured company boards per ATS; one broken board never blocks the rest."""
+        cap = int(self.boards.get("per_board_cap", 40))
+        for ats in ("greenhouse", "lever"):
+            boards = self.boards.get(ats) or {}
+            if not boards:
+                continue
+            adapter = registry.get(ats)
+            collected, fetched_at = [], None
+            for slug, company in boards.items():
+                tick = time.monotonic()
+                detail = {"source": f"{ats}:{slug}", "endpoint": adapter.build_url(slug), "status": "FAILED",
+                          "fetched_at": None, "http_status": None, "provider_records": 0,
+                          "processed_records": 0, "sha256": None, "error": None}
+                try:
+                    raw = await adapter.fetch_raw(client, slug)
+                    jobs = adapter.parse_jobs(raw.data)
+                    if not jobs:
+                        raise ValueError("Board returned no jobs.")
+                    bounded = [{**job, "company_name": company} for job in jobs[:cap]]
+                    collected.extend(bounded)
+                    fetched_at = raw.collected_at.isoformat()
+                    detail.update(status="FETCHED", fetched_at=fetched_at, http_status=raw.http_status,
+                                  provider_records=len(jobs), processed_records=len(bounded),
+                                  sha256=hashlib.sha256(json.dumps(raw.data, sort_keys=True, default=str).encode()).hexdigest(),
+                                  truncated=len(jobs) > len(bounded))
+                except httpx.HTTPStatusError as error:
+                    detail["http_status"] = error.response.status_code
+                    detail["error"] = f"Board returned HTTP {error.response.status_code}."
+                except httpx.RequestError:
+                    detail["error"] = "Board connection failed or timed out."
+                except ValueError as error:
+                    detail["error"] = str(error)
+                detail["duration_seconds"] = round(time.monotonic() - tick, 3)
+                status["sources"].append(detail)
+            if collected:
+                payloads[ats] = [{"data": collected, "collection_timestamp": fetched_at}]
 
     async def refresh(self):
         started = now()
@@ -75,7 +123,7 @@ class LiveRefresh:
         owned_client = self.client is None
         client = self.client or httpx.AsyncClient(timeout=30, follow_redirects=True)
         try:
-            for source in PUBLIC_SOURCES:
+            for source in self.sources:
                 adapter = registry.get(source)
                 tick = time.monotonic()
                 detail = {"source": source, "endpoint": adapter.build_url(), "status": "FAILED",
@@ -114,8 +162,14 @@ class LiveRefresh:
                     detail["error"] = str(error)
                 detail["duration_seconds"] = round(time.monotonic() - tick, 3)
                 status["sources"].append(detail)
-            if len(payloads) != len(PUBLIC_SOURCES):
-                raise RuntimeError("One or more public feeds are unavailable. No new generation was published.")
+            await self._fetch_boards(client, status, payloads, generation)
+            if any(name in self.sources and name not in payloads for name in REQUIRED_SOURCES):
+                raise RuntimeError("One or more core public feeds are unavailable. No new generation was published.")
+            if not payloads:
+                raise RuntimeError("No public feed or company board was reachable. No new generation was published.")
+            failed = [d["source"] for d in status["sources"] if d["status"] != "FETCHED"]
+            if failed:
+                logger.warning("Publishing without unavailable feeds: %s", ", ".join(failed))
             status.update(state="VALIDATING", message="Building and validating real Bronze/Silver/Gold datasets.")
             atomic_json(self.state_path, status)
             staging = self.cache / "generations" / generation
