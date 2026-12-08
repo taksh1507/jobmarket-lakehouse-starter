@@ -172,6 +172,6 @@ def load_dashboard_data(mode: Optional[str] = None) -> DataBundle:
 
     if resolved_mode in ("live", "s3_synced"):
         raise ValueError("No validated real Gold generation is available")
-    # Preserve the legacy Streamlit local-mode behavior.
+    # Local-mode behavior: read the gold directory directly.
     logger.warning("No local datasets found! Falling back to DEMO mode fixtures.")
     return load_dashboard_data(mode="demo")

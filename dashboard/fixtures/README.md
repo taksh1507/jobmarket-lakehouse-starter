@@ -8,7 +8,7 @@ Set the environment variable:
 
 ```powershell
 $env:JOBMARKET_DATA_MODE = "demo"
-streamlit run dashboard/app.py
+uvicorn api.main:app --port 8010
 ```
 
 Or run via Python:
