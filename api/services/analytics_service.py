@@ -44,24 +44,23 @@ from dashboard.data.metrics import (
 
 def clean_row_dict(d: Dict[str, Any]) -> Dict[str, Any]:
     """Clean NaN, Inf, numpy scalars, and arrays from dictionary for Pydantic/JSON compliance."""
-    def clean_value(value: Any) -> Any:
-        if isinstance(value, np.ndarray):
-            return clean_value(value.tolist())
-        if isinstance(value, (list, tuple)):
-            return [clean_value(item) for item in value]
-        if isinstance(value, dict):
-            return {key: clean_value(item) for key, item in value.items()}
-        if value is None or pd.isna(value):
-            return None
-        if isinstance(value, (np.bool_, bool)):
-            return bool(value)
-        if isinstance(value, (np.floating, float)):
-            return float(value) if np.isfinite(value) else None
-        if isinstance(value, (np.integer, int)):
-            return int(value)
-        return value
-
-    cleaned = {key: clean_value(value) for key, value in d.items()}
+    cleaned = {}
+    for k, v in d.items():
+        if v is None or (pd.api.types.is_scalar(v) and pd.isna(v)):
+            cleaned[k] = None
+        elif isinstance(v, np.ndarray):
+            cleaned[k] = v.tolist()
+        elif isinstance(v, (np.floating, float)):
+            if np.isnan(v) or np.isinf(v):
+                cleaned[k] = None
+            else:
+                cleaned[k] = float(v)
+        elif isinstance(v, (np.integer, int)):
+            cleaned[k] = int(v)
+        elif isinstance(v, (np.bool_, bool)):
+            cleaned[k] = bool(v)
+        else:
+            cleaned[k] = v
 
     # Add convenient aliases for percentages
     if "pct_of_total" in cleaned and "percentage" not in cleaned:

@@ -7,6 +7,8 @@ from moto import mock_aws
 
 from jobmarket.cli import load_boards, run_ingest, run_storage_check, run_verify
 
+pytestmark = pytest.mark.usefixtures("isolated_greenhouse_transport")
+
 
 @pytest.mark.asyncio
 async def test_run_verify_single_source():

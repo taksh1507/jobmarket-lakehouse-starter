@@ -1,0 +1,24 @@
+[Unit]
+Description=JobMarket read-only S3 Gold cache refresh
+After=network-online.target
+
+[Service]
+User=jobmarket
+Group=jobmarket
+WorkingDirectory=/srv/jobmarket
+Environment=AWS_PROFILE=
+Environment=JOBMARKET_SYNC_INTERVAL_SECONDS=300
+EnvironmentFile=/etc/jobmarket/dashboard.env
+ExecStart=/srv/jobmarket/.venv/bin/python scripts/refresh_dashboard_gold.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/jobmarket/.cache/jobmarket
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

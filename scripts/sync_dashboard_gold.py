@@ -19,13 +19,22 @@ import os
 import shutil
 import sys
 import time
+import uuid
+import hashlib
+import re
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import boto3
 from botocore.exceptions import ClientError, NoCredentialsError, ProfileNotFound
+from botocore.config import Config
 import pyarrow.parquet as pq
+
+# Permit direct execution from the repository root without an editable install.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from dashboard.data.validator import validate_gold_bundle
 
 logging.basicConfig(
     level=logging.INFO,
@@ -49,15 +58,44 @@ EXPECTED_GOLD_DATASETS = [
 
 def get_s3_client(profile: Optional[str] = "jobmarket", region: str = "us-east-1"):
     """Initialize an authorized read-only Boto3 S3 client."""
-    try:
-        if profile and profile in boto3.Session().available_profiles:
-            session = boto3.Session(profile_name=profile, region_name=region)
+    session = boto3.Session(profile_name=profile or None, region_name=region)
+    return session.client("s3", config=Config(connect_timeout=10, read_timeout=30,
+                     retries={"mode": "standard", "total_max_attempts": 4}))
+
+
+@contextmanager
+def sync_lock(cache):
+    """OS-owned lock: released even if a worker is killed; shared by all syncs."""
+    cache = Path(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    with open(cache / "sync.lock", "a+b") as handle:
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            if handle.read(1) == b"":
+                handle.write(b"0")
+                handle.flush()
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
         else:
-            session = boto3.Session(region_name=region)
-    except Exception as e:
-        logger.warning(f"Failed to use profile '{profile}': {e}. Falling back to default session.")
-        session = boto3.Session(region_name=region)
-    return session.client("s3")
+            import fcntl
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            yield
+        finally:
+            handle.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def read_object(s3, **kwargs):
+    response = s3.get_object(**kwargs)
+    try:
+        return response["Body"].read(), response
+    finally:
+        response["Body"].close()
 
 
 def sync_from_s3(
@@ -66,6 +104,11 @@ def sync_from_s3(
     region: str = "us-east-1",
     cache_base_dir: str = ".cache/jobmarket"
 ) -> Dict[str, Any]:
+    with sync_lock(cache_base_dir):
+        return _sync_from_s3(bucket, profile, region, cache_base_dir)
+
+
+def _sync_from_s3(bucket, profile, region, cache_base_dir):
     """
     Downloads and validates the latest committed Gold generation from S3 into a local cache.
     """
@@ -78,8 +121,8 @@ def sync_from_s3(
     logger.info(f"Reading Gold generation manifest from s3://{bucket}/{manifest_key}")
 
     try:
-        resp = s3.get_object(Bucket=bucket, Key=manifest_key)
-        manifest_data = json.loads(resp["Body"].read().decode("utf-8"))
+        manifest_bytes, resp = read_object(s3, Bucket=bucket, Key=manifest_key)
+        manifest_data = json.loads(manifest_bytes)
     except Exception as e:
         logger.error(f"Failed to retrieve {manifest_key} from S3: {e}")
         raise
@@ -89,6 +132,8 @@ def sync_from_s3(
 
     if not generation_id or status != "COMMITTED":
         raise ValueError(f"Invalid generation manifest status: id='{generation_id}', status='{status}'")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", generation_id):
+        raise ValueError("Unsafe generation ID")
 
     datasets_meta = manifest_data.get("datasets", {})
     missing_datasets = [d for d in EXPECTED_GOLD_DATASETS if d not in datasets_meta]
@@ -98,10 +143,12 @@ def sync_from_s3(
     logger.info(f"Synchronizing COMMITTED generation: {generation_id} ({len(datasets_meta)} datasets)")
 
     # 1. Download to temporary staging directory
-    staging_dir = cache_path / f"staging_{generation_id}_{int(time.time())}"
+    staging_dir = cache_path / f"staging_{generation_id}_{uuid.uuid4().hex}"
     staging_dir.mkdir(parents=True, exist_ok=True)
 
     downloaded_files: Dict[str, Dict[str, Any]] = {}
+    datasets = {}
+    object_heads = {}
 
     try:
         for ds_name in EXPECTED_GOLD_DATASETS:
@@ -109,34 +156,66 @@ def sync_from_s3(
             local_target = staging_dir / f"{ds_name}.parquet"
             logger.info(f"Downloading s3://{bucket}/{s3_key} -> {local_target}")
 
-            ds_resp = s3.get_object(Bucket=bucket, Key=s3_key)
-            content = ds_resp["Body"].read()
+            # Existing deployment overwrites fixed keys. Pin each immutable S3
+            # version and reject files newer than the committed manifest.
+            meta = datasets_meta[ds_name]
+            head_request = {"Bucket": bucket, "Key": s3_key}
+            if meta.get("version_id"):
+                head_request["VersionId"] = meta["version_id"]
+            head = s3.head_object(**head_request)
+            if not meta.get("version_id") and head["LastModified"] > resp["LastModified"]:
+                raise ValueError(f"{ds_name}: object newer than committed manifest; retry after pipeline commits")
+            object_heads[s3_key] = head
+            request = {"Bucket": bucket, "Key": s3_key}
+            if head.get("VersionId"):
+                request["VersionId"] = head["VersionId"]
+            else:
+                request["IfMatch"] = head["ETag"]
+            content, ds_resp = read_object(s3, **request)
+            if meta.get("sha256") and hashlib.sha256(content).hexdigest() != meta["sha256"]:
+                raise ValueError(f"{ds_name}: SHA-256 differs from committed manifest")
             local_target.write_bytes(content)
 
             # Validate Parquet format & readability immediately
             tbl = pq.read_table(local_target)
+            meta = datasets_meta[ds_name]
+            if len(tbl) != meta["records_count"] or len(content) != meta["file_size_bytes"]:
+                raise ValueError(f"{ds_name}: row count or byte size differs from committed manifest")
+            datasets[ds_name] = tbl.to_pandas()
             downloaded_files[ds_name] = {
                 "rows_count": len(tbl),
                 "bytes": len(content),
                 "columns": [c.name for c in tbl.schema],
+                "version_id": ds_resp.get("VersionId"),
+                "etag": ds_resp.get("ETag"),
+                "sha256": hashlib.sha256(content).hexdigest(),
             }
 
+        validation = validate_gold_bundle(datasets, manifest_data)
+        if not validation.is_valid:
+            raise ValueError(f"Gold contract validation failed: {validation.errors}")
+
         # 2. Re-read remote manifest to ensure generation was not mutated mid-download
-        re_resp = s3.get_object(Bucket=bucket, Key=manifest_key)
-        re_manifest = json.loads(re_resp["Body"].read().decode("utf-8"))
-        if re_manifest.get("generation_id") != generation_id:
+        re_bytes, re_resp = read_object(s3, Bucket=bucket, Key=manifest_key)
+        re_manifest = json.loads(re_bytes)
+        if re_bytes != manifest_bytes or re_resp.get("VersionId") != resp.get("VersionId"):
             raise RuntimeError(
                 f"Generation changed during download! Initial: {generation_id}, New: {re_manifest.get('generation_id')}"
             )
+        for key, head in object_heads.items():
+            name = key.split("/")[1]
+            if datasets_meta[name].get("version_id"):
+                continue
+            latest = s3.head_object(Bucket=bucket, Key=key)
+            if (latest.get("VersionId"), latest["ETag"]) != (head.get("VersionId"), head["ETag"]):
+                raise ValueError(f"Object changed during synchronization: {key}")
 
         # 3. Promote staging directory to permanent generation directory
-        target_gen_dir = generations_dir / generation_id
-        if target_gen_dir.exists():
-            shutil.rmtree(target_gen_dir)
-        staging_dir.replace(target_gen_dir)
+        # Never modify a directory referenced by readers, even for a re-sync.
+        target_gen_dir = generations_dir / f"{generation_id}_{uuid.uuid4().hex}"
 
         # Save metadata and validation summary inside generation directory
-        gen_meta_file = target_gen_dir / "generation_manifest.json"
+        gen_meta_file = staging_dir / "generation_manifest.json"
         with open(gen_meta_file, "w", encoding="utf-8") as f:
             json.dump(manifest_data, f, indent=2)
 
@@ -148,8 +227,9 @@ def sync_from_s3(
             "datasets_synced": len(downloaded_files),
             "files": downloaded_files,
         }
-        with open(target_gen_dir / "validation_summary.json", "w", encoding="utf-8") as f:
+        with open(staging_dir / "validation_summary.json", "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2)
+        staging_dir.replace(target_gen_dir)
 
         # 4. Atomically point current.json to the promoted generation
         current_pointer = {
@@ -178,6 +258,11 @@ def bootstrap_from_local_gold(
     source_dir: str = "data/gold",
     cache_base_dir: str = ".cache/jobmarket"
 ) -> Dict[str, Any]:
+    with sync_lock(cache_base_dir):
+        return _bootstrap_from_local_gold(source_dir, cache_base_dir)
+
+
+def _bootstrap_from_local_gold(source_dir, cache_base_dir):
     """
     Bootstraps the local cache from existing local Gold directory without AWS credentials.
     """
@@ -192,18 +277,15 @@ def bootstrap_from_local_gold(
             manifest_data = json.load(f)
         gen_id = manifest_data.get("generation_id", f"local_gen_{int(time.time())}")
     else:
-        gen_id = f"local_gen_{int(time.time())}"
-        manifest_data = {
-            "generation_id": gen_id,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-            "status": "COMMITTED",
-            "datasets_count": 10,
-        }
+        raise ValueError("Local bootstrap requires the real committed generation manifest")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", gen_id) or manifest_data.get("status") != "COMMITTED":
+        raise ValueError("Invalid local generation manifest")
 
-    target_gen_dir = generations_dir / gen_id
+    target_gen_dir = generations_dir / f"{gen_id}_{uuid.uuid4().hex}"
     target_gen_dir.mkdir(parents=True, exist_ok=True)
 
     files_info = {}
+    datasets = {}
     for ds_name in EXPECTED_GOLD_DATASETS:
         src_file = src_path / f"{ds_name}.parquet"
         if not src_file.exists():
@@ -218,11 +300,16 @@ def bootstrap_from_local_gold(
         dest_file = target_gen_dir / f"{ds_name}.parquet"
         shutil.copy2(src_file, dest_file)
         tbl = pq.read_table(dest_file)
+        datasets[ds_name] = tbl.to_pandas()
         files_info[ds_name] = {
             "rows_count": len(tbl),
             "bytes": dest_file.stat().st_size,
             "columns": [c.name for c in tbl.schema],
         }
+
+    validation = validate_gold_bundle(datasets, manifest_data)
+    if not validation.is_valid:
+        raise ValueError(f"Local Gold validation failed: {validation.errors}")
 
     with open(target_gen_dir / "generation_manifest.json", "w", encoding="utf-8") as f:
         json.dump(manifest_data, f, indent=2)
