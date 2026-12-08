@@ -109,6 +109,23 @@ class LiveRefresh:
             if collected:
                 payloads[ats] = [{"data": collected, "collection_timestamp": fetched_at}]
 
+    @staticmethod
+    def _exclude_low_quality_optional(status, payloads):
+        """Drop best-effort feeds that would fail the existing quality gate; core feeds stay gated."""
+        from jobmarket.spark.transform import process_bronze_dataset
+        for name in [n for n in payloads if n not in REQUIRED_SOURCES]:
+            result = process_bronze_dataset(payloads[name], source=name, run_id="preflight")
+            metrics = result["metrics"]
+            if result["valid_records_count"] == 0 or not metrics["pass_threshold"]:
+                payloads.pop(name)
+                status["sources"].append({
+                    "source": name, "endpoint": None, "status": "EXCLUDED_QUALITY", "http_status": None,
+                    "fetched_at": None, "provider_records": result["raw_records_count"],
+                    "processed_records": result["valid_records_count"], "sha256": None,
+                    "error": f"Excluded: quality {metrics['quality_score']}% (missing skills {metrics['missing_skills_pct']}%, "
+                             f"{result['quarantined_records_count']} quarantined).",
+                })
+
     async def refresh(self):
         started = now()
         generation = f"gold_live_{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:8]}"
@@ -167,6 +184,7 @@ class LiveRefresh:
                 raise RuntimeError("One or more core public feeds are unavailable. No new generation was published.")
             if not payloads:
                 raise RuntimeError("No public feed or company board was reachable. No new generation was published.")
+            self._exclude_low_quality_optional(status, payloads)
             failed = [d["source"] for d in status["sources"] if d["status"] != "FETCHED"]
             if failed:
                 logger.warning("Publishing without unavailable feeds: %s", ", ".join(failed))
