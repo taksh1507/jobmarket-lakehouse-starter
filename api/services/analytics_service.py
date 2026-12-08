@@ -46,10 +46,12 @@ def clean_row_dict(d: Dict[str, Any]) -> Dict[str, Any]:
     """Clean NaN, Inf, numpy scalars, and arrays from dictionary for Pydantic/JSON compliance."""
     cleaned = {}
     for k, v in d.items():
-        if pd.isna(v) or v is None:
-            cleaned[k] = None
-        elif isinstance(v, np.ndarray):
+        if isinstance(v, np.ndarray):
+            # Check arrays before pd.isna(): pd.isna on a multi-element array returns an array,
+            # and using it in a boolean context raises ValueError.
             cleaned[k] = v.tolist()
+        elif v is None or (pd.api.types.is_scalar(v) and pd.isna(v)):
+            cleaned[k] = None
         elif isinstance(v, (np.floating, float)):
             if np.isnan(v) or np.isinf(v):
                 cleaned[k] = None
