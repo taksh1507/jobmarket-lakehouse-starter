@@ -5,7 +5,7 @@
 [![AWS Data Stack](https://img.shields.io/badge/AWS-S3%20%7C%20Glue%20%7C%20Athena-orange)](https://aws.amazon.com/)
 [![Tests](https://img.shields.io/badge/tests-283%20passed-brightgreen.svg)]()
 [![Monitoring](https://img.shields.io/badge/Observability-Local--First%20%7C%20Zero%20Spend-blue)](docs/MONITORING_ARCHITECTURE.md)
-[![Dashboard](https://img.shields.io/badge/Streamlit-Dashboard-ff4b4b.svg)](dashboard/app.py)
+[![Dashboard](https://img.shields.io/badge/React-Dashboard-61dafb.svg)](frontend/)
 [![REST API](https://img.shields.io/badge/FastAPI-REST%20API%20v1-009688.svg)](api/main.py)
 [![AWS S3 Deployed](https://img.shields.io/badge/S3%20Bucket-jobmarket--lakehouse--dev--3ef1081d-success)](https://aws.amazon.com/)
 
@@ -20,11 +20,11 @@
 The platform includes an automated, local-first monitoring and alerting runtime (`monitoring/`) that continuously evaluates 8 operational subsystems, applies 20 deterministic alert rules, persists deduplicated alert state in SQLite, and provides operator diagnostics across CLI and UI interfaces with **$0.00 cloud query spend**.
 
 ### Key Capabilities
-- **8 Monitored Subsystems:** Raw Ingestion Pipelines, Source Providers (8 adapters), Data Freshness, Incremental Checkpoints (CDC), Apache Iceberg Silver Tables (4 tables), Gold Mart Invariants (10 marts), FastAPI Service Readiness, Streamlit Dashboard Health, and FinOps Guardrails.
+- **8 Monitored Subsystems:** Raw Ingestion Pipelines, Source Providers (8 adapters), Data Freshness, Incremental Checkpoints (CDC), Apache Iceberg Silver Tables (4 tables), Gold Mart Invariants (10 marts), FastAPI Service Readiness, Dashboard Health, and FinOps Guardrails.
 - **20 Deterministic Alert Rules:** Stable `SHA256` alert fingerprinting, occurrence counting, automatic lifecycle resolution (`ACTIVE` ➔ `RESOLVED`), and severity escalation.
 - **Fail-Closed Disarmed Scheduling Awareness:** Schedule-aware freshness rules distinguish intentional manual-only operation from pipeline failures without false alarms.
 - **Multi-Format CLI & Exports:** Console summaries, JSON diagnostic snapshots, and CSV tabular output (`scripts/run_monitoring.py`).
-- **Interactive UI Integration:** Dedicated **Platform Health & Ops** view in the Streamlit dashboard (`dashboard/pages/platform_health.py`).
+- **Interactive UI Integration:** Dedicated **Platform Health** view in the web dashboard.
 
 ```bash
 # Run local monitoring evaluation (offline, zero cloud spend)
@@ -57,35 +57,20 @@ uvicorn api.main:app --host 127.0.0.1 --port 8000
 
 ---
 
-## Interactive Analytics Dashboard (Stage 6)
+## Web Dashboard
 
-The project includes an interactive, portfolio-grade analytics dashboard built with **Streamlit** and **Plotly**. It provides instant visibility into all 10 Gold analytical datasets with zero Athena query charges.
+The dashboard is a React/Vite single-page app in `frontend/`, served by nginx and backed by the read-only FastAPI service in `api/`. It reads the 10 validated Gold marts with zero Athena query charges.
 
-### Key Capabilities & Features
-
-- **8 Dedicated Analytics Views:**
-  1. 📊 **Executive Overview:** Lakehouse macro KPIs, hiring trends, remote share, top employers, and top skills.
-  2. 📈 **Hiring Trends:** Daily hiring velocity, peak dates, and 7-day rolling average.
-  3. ⚡ **Skills Intelligence:** Taxonomy demand, category filtering, keyword search, and market penetration.
-  4. 🏢 **Company Hiring:** Organization hiring volumes, minimum posting filters, and market concentration.
-  5. 💰 **Salary Intelligence:** Strict currency isolation (EUR/USD), compensation ranges by seniority, and sample size caveats.
-  6. 🌍 **Geographic & Remote:** Regional talent hubs, workplace models (remote/hybrid/onsite), and location search.
-  7. 🔌 **Source Reliability:** Connector distribution, API uptime, sync history, and error rate telemetry.
-  8. 🛡️ **Data Quality & Health:** Longitudinal DQ score trends, 75.0% pass threshold cutoff, contract compliance matrix, and raw manifest inspector.
-- **Dual Data Mode:** Runs on S3-synced Gold generations (`JOBMARKET_DATA_MODE=local`) or instant offline synthetic demo fixtures (`JOBMARKET_DATA_MODE=demo`).
-- **Data Export:** Instant one-click CSV export on every table and JSON manifest download.
-
-### Launching the Dashboard
+- **Views:** overview, hiring trends, skills, companies, salaries, geography and remote, source reliability, data quality, platform health, API explorer and reports.
+- **Data modes:** live public data (`JOBMARKET_DATA_MODE=live`, refreshed by `python -m jobmarket.live.refresh`) or labelled synthetic demo fixtures (`demo`).
+- **Run locally:**
 
 ```bash
-# Launch interactive web application
-streamlit run dashboard/app.py
-
-# (Optional) Sync latest Gold generation from AWS S3
-python scripts/sync_dashboard_gold.py --profile jobmarket --bucket jobmarket-lakehouse-dev-3ef1081d
+JOBMARKET_DATA_MODE=demo uvicorn api.main:app --port 8010
+cd frontend && npm ci && npm run dev
 ```
 
-> 📖 **Dashboard Documentation:** See [Dashboard Architecture](docs/DASHBOARD_ARCHITECTURE.md), [User Guide](docs/DASHBOARD_USER_GUIDE.md), and [Stage 6 Audit Report](reports/stage6_dashboard_implementation.md).
+> See [Web Dashboard](docs/WEB_DASHBOARD.md) and [Live Data](docs/LIVE_DATA.md).
 
 ---
 
@@ -106,7 +91,7 @@ The platform implements the **Medallion Architecture (Bronze -> Silver -> Gold)*
 [Gold Layer] Analytical tables: Skill Demand, Hiring Trends, Salary Distributions, Ingestion Health
         │
         ▼
-[Athena SQL & Streamlit Dashboard] Historical job-market intelligence & monitoring
+[Athena SQL & Web Dashboard] Historical job-market intelligence & monitoring
 ```
 
 ---
@@ -253,7 +238,7 @@ jobmarket-lakehouse/
 ├── src/jobmarket/           # Ingestion engine, 18 adapters, schemas, Iceberg pipelines
 ├── monitoring/              # Stage 7 Monitoring engine (collectors, rules, store, formatters)
 ├── api/                     # Stage 6.1 FastAPI REST API (routes, services, schemas, middleware)
-├── dashboard/               # Stage 6 Streamlit Analytics Dashboard (9 pages, components, filters)
+├── dashboard/               # Shared dashboard data layer (loader, validator, filters, demo fixtures) used by the API
 ├── tests/
 │   ├── monitoring/          # 63 monitoring, rule, alert, and failure-injection tests (A-X)
 │   ├── api/                 # 39 API integration and unit tests
@@ -296,7 +281,7 @@ for actual results and limitations.
 
 ## Reference Web Dashboard (React + TypeScript)
 
-A dedicated SaaS-style frontend now complements the preserved Streamlit dashboard. It connects to the existing FastAPI services and adds responsive overview/detail routes, reporting filters, isolated salary currencies, persisted monitoring, CSV/JSON exports, and explicit demo/unavailable states.
+A dedicated SaaS-style frontend now is the project dashboard. It connects to the existing FastAPI services and adds responsive overview/detail routes, reporting filters, isolated salary currencies, persisted monitoring, CSV/JSON exports, and explicit demo/unavailable states.
 
 See [Web Dashboard Setup and Architecture](docs/WEB_DASHBOARD.md) for verified commands, authentication, data boundaries, testing and deployment, and [Implementation Report](docs/WEB_DASHBOARD_IMPLEMENTATION.md) for screenshots and results.
 
