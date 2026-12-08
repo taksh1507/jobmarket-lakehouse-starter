@@ -1,0 +1,129 @@
+{
+  "generation_id": "gold_gen_1793623841_682652",
+  "mode": "s3_synced",
+  "created_at": "2026-11-02T12:50:41.043543+00:00",
+  "freshness": "STALE",
+  "total_postings": 484,
+  "reconciled_totals": {
+    "gold_source_posting_distribution": 484,
+    "gold_company_hiring_volume": 484,
+    "gold_daily_hiring_trends": 484,
+    "gold_remote_vs_onsite": 484,
+    "gold_seniority_distribution": 484
+  },
+  "unique_companies": 231,
+  "unique_skills": 369,
+  "top_companies": [
+    {
+      "company_name": "Ashby Employer",
+      "total_postings": 74,
+      "unique_roles_count": 74,
+      "active_sources": [
+        "ashby"
+      ],
+      "remote_postings_count": 74,
+      "remote_pct": 100.0
+    },
+    {
+      "company_name": "Greenhouse",
+      "total_postings": 19,
+      "unique_roles_count": 18,
+      "active_sources": [
+        "greenhouse"
+      ],
+      "remote_postings_count": 0,
+      "remote_pct": 0.0
+    },
+    {
+      "company_name": "Aircall",
+      "total_postings": 12,
+      "unique_roles_count": 10,
+      "active_sources": [
+        "arbeitnow"
+      ],
+      "remote_postings_count": 0,
+      "remote_pct": 0.0
+    },
+    {
+      "company_name": "Ivcevidensia",
+      "total_postings": 11,
+      "unique_roles_count": 8,
+      "active_sources": [
+        "arbeitnow"
+      ],
+      "remote_postings_count": 0,
+      "remote_pct": 0.0
+    },
+    {
+      "company_name": "Lever Employer",
+      "total_postings": 10,
+      "unique_roles_count": 10,
+      "active_sources": [
+        "lever"
+      ],
+      "remote_postings_count": 0,
+      "remote_pct": 0.0
+    }
+  ],
+  "top_skills": [
+    {
+      "rank": 1,
+      "skill_name": "Go",
+      "skill_category": "Programming Languages",
+      "demand_count": 147,
+      "job_penetration_pct": 30.37,
+      "demand_pct": 30.37
+    },
+    {
+      "rank": 2,
+      "skill_name": "Python",
+      "skill_category": "Programming Languages",
+      "demand_count": 65,
+      "job_penetration_pct": 13.43,
+      "demand_pct": 13.43
+    },
+    {
+      "rank": 3,
+      "skill_name": "Snowflake",
+      "skill_category": "Big Data & Lakehouse",
+      "demand_count": 50,
+      "job_penetration_pct": 10.33,
+      "demand_pct": 10.33
+    },
+    {
+      "rank": 4,
+      "skill_name": "TypeScript",
+      "skill_category": "Programming Languages",
+      "demand_count": 49,
+      "job_penetration_pct": 10.12,
+      "demand_pct": 10.12
+    },
+    {
+      "rank": 5,
+      "skill_name": "CI/CD",
+      "skill_category": "Cloud & Infrastructure",
+      "demand_count": 45,
+      "job_penetration_pct": 9.3,
+      "demand_pct": 9.3
+    }
+  ],
+  "currencies": [
+    "EUR",
+    "USD"
+  ],
+  "remote_percentage": 26.03,
+  "dataset_rows": {
+    "gold_daily_hiring_trends": 62,
+    "gold_company_hiring_volume": 231,
+    "gold_source_posting_distribution": 8,
+    "gold_remote_vs_onsite": 2,
+    "gold_skill_demand": 369,
+    "gold_location_distribution": 25,
+    "gold_seniority_distribution": 6,
+    "gold_salary_benchmarks": 6,
+    "gold_source_reliability": 1,
+    "gold_data_quality_trends": 4
+  },
+  "monitoring_available": true,
+  "verdict": "PASS"
+}

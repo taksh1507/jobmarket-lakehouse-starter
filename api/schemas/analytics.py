@@ -52,9 +52,9 @@ class SalaryBenchmarkItem(BaseModel):
     experience_level: str = Field(..., description="Seniority level (ENTRY, MID, SENIOR, LEAD, EXECUTIVE, UNSPECIFIED)")
     currency: str = Field(..., description="ISO 4217 Currency Code (e.g. EUR, USD)")
     sample_size: int = Field(..., ge=0, description="Number of postings disclosing salary in this category")
-    avg_salary_min: float = Field(..., ge=0.0, description="Average minimum base compensation")
-    avg_salary_max: float = Field(..., ge=0.0, description="Average maximum base compensation")
-    median_salary: float = Field(..., ge=0.0, description="Median compensation benchmark")
+    avg_salary_min: Optional[float] = Field(None, ge=0.0, description="Average minimum base compensation")
+    avg_salary_max: Optional[float] = Field(None, ge=0.0, description="Average maximum base compensation")
+    median_salary: Optional[float] = Field(None, ge=0.0, description="Median compensation benchmark")
 
 
 class LocationItem(BaseModel):

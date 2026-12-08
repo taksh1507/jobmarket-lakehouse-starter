@@ -1,0 +1,23 @@
+[Unit]
+Description=JobMarket read-only analytics API
+After=network-online.target
+
+[Service]
+User=jobmarket
+Group=jobmarket
+WorkingDirectory=/srv/jobmarket
+Environment=JOBMARKET_DATA_MODE=live
+EnvironmentFile=/etc/jobmarket/dashboard.env
+ExecStart=/srv/jobmarket/.venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8010
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/srv/jobmarket
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
