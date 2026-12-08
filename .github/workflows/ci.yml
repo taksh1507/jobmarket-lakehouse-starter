@@ -54,6 +54,8 @@ jobs:
         working-directory: frontend
       - run: npx playwright install --with-deps chromium
         working-directory: frontend
+      - name: Persist an offline monitoring snapshot (no AWS access)
+        run: python scripts/run_monitoring.py --mode offline
       - name: Start isolated local services and test
         run: |
           JOBMARKET_DATA_MODE=demo python -m uvicorn api.main:app --host 127.0.0.1 --port 8010 > /tmp/jobmarket-api.log 2>&1 &
