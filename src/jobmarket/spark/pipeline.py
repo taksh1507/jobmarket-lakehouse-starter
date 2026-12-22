@@ -123,7 +123,8 @@ class LakehouseETLPipeline:
         local_base_dir: str = "data",
         storage_mode: str = "local",
         sync_catalog: bool = False,
-        glue_database: str = "jobmarket_lakehouse"
+        glue_database: str = "jobmarket_lakehouse",
+        publish_gold: bool = True
     ):
         self.s3_bucket = s3_bucket
         self.aws_profile = aws_profile
@@ -131,6 +132,8 @@ class LakehouseETLPipeline:
         self.storage_mode = storage_mode.lower()
         self.sync_catalog = sync_catalog
         self.glue_database = glue_database
+        # False lets a caller gate publication on its own quality checks
+        self.publish_gold = publish_gold
         self.silver_iceberg_dir = self.base_dir / "silver" / "iceberg"
         self.gold_dir = self.base_dir / "gold"
         self._s3_client = None
@@ -203,7 +206,7 @@ class LakehouseETLPipeline:
         Execute full Medallion pipeline:
         1. Process raw Bronze records with deduplication
         2. Write Apache Iceberg Silver tables (Parquet + metadata.json)
-        3. Compile and write Gold analytical datasets
+        3. Compile and publish Gold analytical datasets (unless publish_gold is False)
         """
         t0 = time.time()
         data = source_data or self.fetch_all_bronze_from_s3()
@@ -310,13 +313,14 @@ class LakehouseETLPipeline:
         # ---------------------------------------------------------------------
         # 3. Generate Gold Analytics Datasets
         # ---------------------------------------------------------------------
-        gold_datasets = build_all_gold_datasets(
-            silver_records=final_silver_postings,
-            runs_records=final_runs,
-            quality_records=final_quality
-        )
-
-        self._publish_all_gold_datasets(gold_datasets)
+        gold_datasets = {}
+        if self.publish_gold:
+            gold_datasets = build_all_gold_datasets(
+                silver_records=final_silver_postings,
+                runs_records=final_runs,
+                quality_records=final_quality
+            )
+            self._publish_all_gold_datasets(gold_datasets)
 
         total_duration = round(time.time() - t0, 3)
 
@@ -351,30 +355,27 @@ class LakehouseETLPipeline:
         return summary
 
     def _load_existing_records(self, table_name: str) -> List[Dict[str, Any]]:
-        """Load current snapshot records from existing Silver Iceberg table if present."""
+        """
+        Load current snapshot records from the existing Silver Iceberg table.
+
+        Returns [] only when there is no history. Read errors propagate: callers
+        overwrite the table with what this returns, so an empty result after a
+        failed read would erase history.
+        """
         if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
-            try:
-                cat = self._get_glue_catalog()
-                ident = (self.glue_database, table_name)
-                if cat.table_exists(ident):
-                    ice_tbl = cat.load_table(ident)
-                    arrow_tbl = ice_tbl.scan().to_arrow()
-                    logger.info(f"Loaded {len(arrow_tbl)} existing records from Glue Iceberg table: {table_name}")
-                    return arrow_tbl.to_pylist()
-            except Exception as e:
-                logger.warning(f"Could not load existing S3 Iceberg records from Glue for {table_name}: {e}")
+            cat = self._get_glue_catalog()
+            ident = (self.glue_database, table_name)
+            if cat.table_exists(ident):
+                arrow_tbl = cat.load_table(ident).scan().to_arrow()
+                logger.info(f"Loaded {len(arrow_tbl)} existing records from Glue Iceberg table: {table_name}")
+                return arrow_tbl.to_pylist()
 
         # Local fallback
         table_dir = self.silver_iceberg_dir / table_name
         parquet_files = sorted((table_dir / "data").glob("*.parquet"))
         if not parquet_files:
             return []
-        try:
-            tbl = pq.read_table(parquet_files[-1])
-            return tbl.to_pylist()
-        except Exception as e:
-            logger.warning(f"Could not load existing records for {table_name} from {parquet_files[-1]}: {e}")
-            return []
+        return pq.read_table(parquet_files[-1]).to_pylist()
 
     def _write_iceberg_table(self, table_name: str, records: List[Dict[str, Any]], partition_field: Optional[str] = None):
         """Write genuine Iceberg table with snapshots, manifests, and Parquet data."""

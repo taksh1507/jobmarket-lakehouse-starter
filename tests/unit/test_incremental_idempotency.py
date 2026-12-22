@@ -297,7 +297,7 @@ async def test_failure_injection_gold_failure_leaves_silver_intact(tmp_path, mon
 
     raw_file = base_dir / "bronze" / "greenhouse" / "test.json"
     raw_file.parent.mkdir(parents=True, exist_ok=True)
-    raw_file.write_text(json.dumps([{"id": "job_gold_resilience", "title": "Staff Infrastructure Engineer"}]))
+    raw_file.write_text(json.dumps([{"id": "job_gold_resilience", "title": "Staff AWS Infrastructure Engineer"}]))
 
     async def mock_ingest(self, adapter, **kwargs):
         from jobmarket.ingestion.engine import IngestionResult

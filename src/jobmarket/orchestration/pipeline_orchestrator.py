@@ -445,7 +445,8 @@ class PipelineOrchestrator:
             local_base_dir=str(self.base_dir),
             storage_mode=self.config.storage_type,
             sync_catalog=self.config.sync_catalog,
-            glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse")
+            glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse"),
+            publish_gold=False  # Gold stage publishes, after the quality gate
         )
 
         res = pipeline.run_pipeline(source_data=raw_payloads if raw_payloads else None)
