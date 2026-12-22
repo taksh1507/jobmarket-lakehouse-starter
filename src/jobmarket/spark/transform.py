@@ -7,7 +7,10 @@ import json
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote, urlparse
 
+from jobmarket.adapters.personio import PersonioAdapter
+from jobmarket.config.settings import settings
 from jobmarket.normalization.currency import parse_currency
 from jobmarket.normalization.normalizer import (
     clean_html_text,
@@ -127,10 +130,25 @@ def compute_content_hash(
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def company_from_board_url(url: Any, hosts: Tuple[str, ...]) -> Optional[str]:
+    """Return the board slug from a hosted job URL such as https://<host>/<slug>/<job id>."""
+    parsed = urlparse(str(url or ""))
+    if parsed.hostname not in hosts:
+        return None
+    return unquote(parsed.path.strip("/").split("/")[0]) or None
+
+
 def extract_raw_jobs_from_payload(payload_data: Any, source: str) -> List[Dict[str, Any]]:
     """Extract individual job dictionaries based on provider API structure."""
     if not payload_data:
         return []
+
+    # Personio serves XML, stored either as text or wrapped as {"xml_content": ...}
+    if source == "personio" and (
+        isinstance(payload_data, str)
+        or (isinstance(payload_data, dict) and "xml_content" in payload_data)
+    ):
+        return PersonioAdapter().parse_jobs(payload_data)
 
     if isinstance(payload_data, list):
         return [item for item in payload_data if isinstance(item, dict)]
@@ -218,7 +236,11 @@ def transform_single_raw_job(
         elif source == "lever":
             source_job_id = str(raw_item.get("id", ""))
             title = raw_item.get("text", "")
-            company = raw_item.get("company_name") or "Lever Employer"
+            company = (
+                raw_item.get("company_name")
+                or company_from_board_url(raw_item.get("hostedUrl"), ("jobs.lever.co", "jobs.eu.lever.co"))
+                or "Lever Employer"
+            )
             description = clean_html_text(raw_item.get("descriptionPlain") or raw_item.get("description"))
             cats = raw_item.get("categories") or {}
             location = cats.get("location") or "Remote"
@@ -239,7 +261,11 @@ def transform_single_raw_job(
         elif source == "ashby":
             source_job_id = str(raw_item.get("id", ""))
             title = raw_item.get("title", "")
-            company = raw_item.get("company_name") or "Ashby Employer"
+            company = (
+                raw_item.get("company_name")
+                or company_from_board_url(raw_item.get("jobUrl"), ("jobs.ashbyhq.com",))
+                or "Ashby Employer"
+            )
             description = clean_html_text(raw_item.get("descriptionHtml") or raw_item.get("descriptionPlain"))
             location = raw_item.get("location") or "Remote"
             employment_type_raw = raw_item.get("employmentType")
@@ -339,6 +365,16 @@ def transform_single_raw_job(
             posted_raw = raw_item.get("created_at")
             job_url = raw_item.get("url")
             app_url = job_url
+
+        elif source == "personio":
+            source_job_id = str(raw_item.get("id") or "")
+            title = raw_item.get("name") or ""
+            company = raw_item.get("subcompany") or settings.personio_company or "Personio Employer"
+            description = clean_html_text(raw_item.get("description"))
+            location = raw_item.get("office")
+            employment_type_raw = raw_item.get("employmentType")
+            seniority_raw = raw_item.get("seniority")
+            posted_raw = raw_item.get("createdAt")
 
         # Fallback extraction
         if not source_job_id:
