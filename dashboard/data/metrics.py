@@ -149,12 +149,17 @@ def compute_salary_benchmarks_summary(
 
 def compute_quality_score_summary(datasets: Dict[str, pd.DataFrame]) -> Dict[str, Any]:
     """Calculate pipeline data quality score summary."""
+    unknown = {"score": None, "latest_score": None, "status": "UNKNOWN",
+               "evaluations_count": 0, "is_healthy": None}
     if "gold_data_quality_trends" not in datasets:
-        return {"score": 100.0, "status": "HEALTHY", "evaluations_count": 0}
+        return unknown
 
     df = datasets["gold_data_quality_trends"]
     if df.empty or "quality_score" not in df.columns:
-        return {"score": 100.0, "status": "HEALTHY", "evaluations_count": 0}
+        return unknown
+    df = df.dropna(subset=["quality_score"])
+    if df.empty:
+        return unknown
 
     latest_score = float(df["quality_score"].iloc[-1])
     avg_score = float(df["quality_score"].mean())

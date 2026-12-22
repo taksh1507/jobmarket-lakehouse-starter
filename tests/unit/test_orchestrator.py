@@ -389,6 +389,7 @@ async def test_pipeline_fails_when_gold_publication_fails(temp_dirs, monkeypatch
             "unique_silver_records": 1,
             "duplicate_records": 0,
             "skills_records": 1,
+            "quality_records": [{"quality_score": 100.0}],
             "iceberg_tables_created": ["silver_job_postings"]
         }
 

@@ -55,12 +55,22 @@ jobs:
 
       - name: Safety Guard & Activation Control (Fail-Closed)
         id: guard
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
+          SCHEDULED_MODE: ${{ vars.SCHEDULED_MODE }}
+          ACTIVATION_SECRET: ${{ secrets.SCHEDULED_LIVE_AUTHORIZED }}
         run: |
           echo "=== Evaluating Production Scheduling Safety Controls ==="
-          EVENT_NAME="${{ github.event_name }}"
-          REQUESTED_DRY_RUN="${{ github.event.inputs.dry_run }}"
-          ACTIVATION_SECRET="${{ secrets.SCHEDULED_LIVE_AUTHORIZED }}"
-          
+          # A cron run has no inputs: it is live only when the repository
+          # variable SCHEDULED_MODE is "live". Manual runs use the dry_run input.
+          REQUESTED_DRY_RUN="true"
+          if [ "$EVENT_NAME" = "schedule" ] && [ "$SCHEDULED_MODE" = "live" ]; then
+            REQUESTED_DRY_RUN="false"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REQUESTED_DRY_RUN="$INPUT_DRY_RUN"
+          fi
+
           # Fail-Closed Rule: Live cloud execution requires explicit dual authorization.
           # Default to DRY_RUN under all conditions unless SCHEDULED_LIVE_AUTHORIZED is explicitly 'true'.
           if [ "$ACTIVATION_SECRET" = "true" ] && [ "$REQUESTED_DRY_RUN" = "false" ]; then
@@ -86,16 +96,23 @@ jobs:
           audience: sts.amazonaws.com
 
       - name: Run Pipeline Orchestrator (Dry-Run or Guarded Live)
+        env:
+          INPUT_SOURCES: ${{ github.event.inputs.sources }}
         run: |
           echo "=== Running Orchestrator in mode: ${{ steps.guard.outputs.mode }} ==="
-          SOURCES_ARG=""
-          if [ -n "${{ github.event.inputs.sources }}" ]; then
-            SOURCES_ARG="--sources ${{ github.event.inputs.sources }}"
+          SOURCES=()
+          if [ -n "$INPUT_SOURCES" ]; then
+            read -r -a NAMES <<< "$INPUT_SOURCES"
+            for name in "${NAMES[@]}"; do
+              [[ "$name" =~ ^[a-z]+$ ]] || { echo "Invalid source name"; exit 1; }
+            done
+            SOURCES=(--sources "${NAMES[@]}")
           fi
-          
+
           python -m jobmarket.cli orchestrate run \
-            $SOURCES_ARG \
+            "${SOURCES[@]}" \
             --max-records 20 \
+            --max-total-records 200 \
             --storage ${{ steps.guard.outputs.storage_type }} \
             --bucket jobmarket-lakehouse-dev-3ef1081d \
             ${{ steps.guard.outputs.sync_catalog_flag }} \

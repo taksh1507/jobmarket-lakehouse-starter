@@ -14,7 +14,9 @@ from jobmarket.orchestration.models import PipelineRunConfig
 from jobmarket.orchestration.pipeline_orchestrator import PipelineOrchestrator
 from jobmarket.spark.pipeline import LakehouseETLPipeline
 
-BATCH = {"remotive": [{"jobs": [{"id": 1, "title": "Python Data Engineer", "company_name": "Acme"}]}]}
+BATCH = {"remotive": [{"jobs": [{"id": 1, "title": "Python Data Engineer", "company_name": "Acme",
+                                "description": "Build and operate data pipelines in Python.",
+                                "url": "https://example.test/1"}]}]}
 
 
 class FakeTable:

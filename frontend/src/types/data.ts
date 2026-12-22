@@ -66,7 +66,7 @@ export interface Overview {
   unique_companies: number;
   unique_skills: number;
   remote_percentage: number;
-  quality_score: number;
+  quality_score: number | null;
   quality_status: string;
   top_in_demand_skill: string;
   operational_sources: number;

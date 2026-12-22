@@ -27,9 +27,9 @@ class LocalStorageBackend(StorageBackend):
         record_count: Optional[int] = None,
         duration_seconds: float = 0.0
     ) -> str:
-        """Save immutable raw payload to data/raw/{source}.json."""
-        target_path = self.raw_dir / f"{payload.source}.json"
-        # Also supports run-id timestamped archive if needed
+        """Save immutable raw payload to data/raw/{source}/{run_id}.json."""
+        target_path = self.raw_dir / payload.source / f"{payload.run_id}.json"
+        target_path.parent.mkdir(parents=True, exist_ok=True)
         data_to_save = payload.data
         target_path.write_text(
             json.dumps(data_to_save, indent=2, ensure_ascii=False, default=str),

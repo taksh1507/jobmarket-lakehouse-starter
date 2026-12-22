@@ -51,7 +51,7 @@ def test_structured_telemetry_fields_captured(tmp_path):
     assert metrics.silver_commit_status == "DRY_RUN_SIMULATED"
     assert metrics.gold_publication_status == "DRY_RUN_SIMULATED"
     assert metrics.raw_records_count == 5
-    assert metrics.overall_quality_score == 100.0
+    assert metrics.overall_quality_score is None
     assert metrics.quality_gate_passed is True
     assert metrics.total_duration_seconds > 0.0
     assert metrics.estimated_cost_usd > 0.0

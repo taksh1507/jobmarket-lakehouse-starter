@@ -42,12 +42,27 @@ class SourcesCollector:
 
             # Check if source has reliability records
             if rel:
-                uptime = float(rel.get("uptime_pct", 100.0))
+                reported = rel.get("uptime_pct")
+                uptime = None if reported is None or pd.isna(reported) else float(reported)
                 total_runs = int(rel.get("total_runs", 0))
                 successful_runs = int(rel.get("successful_runs", 0))
                 failed_runs = total_runs - successful_runs
 
-                if failed_runs > 0 and uptime < 75.0:
+                if uptime is None or not total_runs:
+                    observations.append(
+                        MonitoringObservation(
+                            check_id=f"check_source_health_{source}",
+                            check_name=f"Source Health: {source}",
+                            component="source",
+                            source=source,
+                            environment=environment,
+                            status=CheckStatus.UNKNOWN,
+                            severity=SeverityLevel.INFO,
+                            message=f"Source '{source}' has no run history, so its reliability is unknown.",
+                            evidence=rel,
+                        )
+                    )
+                elif failed_runs > 0 and uptime < 75.0:
                     observations.append(
                         MonitoringObservation(
                             check_id=f"check_source_health_{source}",

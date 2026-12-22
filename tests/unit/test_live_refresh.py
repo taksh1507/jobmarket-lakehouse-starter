@@ -108,13 +108,13 @@ async def test_failed_refresh_retains_successful_generation_and_reports_degraded
 
 @pytest.mark.asyncio
 async def test_quality_gate_blocks_publication_without_weakening_rules(tmp_path):
-    def missing_skills(request):
+    def broken_records(request):
         response=handler(request)
         body=response.json()
         for job in body.get('data',body.get('jobs',[])):
-            job.update(title='Accountant',description='Payroll',tags=[])
+            job.update(description='',url='',company_name='')
         return httpx.Response(200,json=body)
-    async with httpx.AsyncClient(transport=httpx.MockTransport(missing_skills)) as client:
+    async with httpx.AsyncClient(transport=httpx.MockTransport(broken_records)) as client:
         status=await LiveRefresh(tmp_path,client=client,sources=('arbeitnow','remotive'),boards={}).refresh()
     assert status['state']=='BLOCKED'
     assert 'quality gate' in status['message']

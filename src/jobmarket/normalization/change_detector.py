@@ -59,18 +59,19 @@ def compute_deterministic_content_hash(record: Dict[str, Any]) -> str:
     
     posting_status = (record.get("posting_status") or "ACTIVE").strip().upper()
     
-    # Skills normalization
-    raw_skills = record.get("skills") or []
-    if isinstance(raw_skills, list):
-        norm_skills = sorted(list({str(s).strip().lower() for s in raw_skills if str(s).strip()}))
-    else:
-        norm_skills = []
+    def normalized_list(*keys: str) -> List[str]:
+        for key in keys:
+            values = record.get(key)
+            if values is not None and len(values):
+                return sorted({str(v).strip().lower() for v in values if str(v).strip()})
+        return []
 
-    # Canonical payload for hashing
+    # Canonical payload for hashing. Only CLOSED is a material status change:
+    # providers report open jobs as ACTIVE, RECENTLY_OBSERVED or nothing.
     hash_payload = {
         "title": title,
         "company": company,
-        "description": description[:500] if description else "",  # First 500 chars of normalized text
+        "description": " ".join(description.split()),
         "location": location,
         "country": country,
         "employment_type": employment_type,
@@ -79,8 +80,12 @@ def compute_deterministic_content_hash(record: Dict[str, Any]) -> str:
         "salary_min": sal_min_norm,
         "salary_max": sal_max_norm,
         "salary_currency": currency,
-        "posting_status": posting_status,
-        "skills": norm_skills,
+        "salary_period": str(record.get("salary_period") or "").strip().lower(),
+        "closed": posting_status == "CLOSED",
+        "skills": normalized_list("required_skills", "skills"),
+        "preferred_skills": normalized_list("preferred_skills"),
+        "application_url": str(record.get("application_url") or record.get("job_url") or "").strip(),
+        "closing_date": str(record.get("closing_date") or "")[:10],
     }
 
     serialized = json.dumps(hash_payload, sort_keys=True, ensure_ascii=False)
@@ -128,9 +133,9 @@ class ChangeDetector:
         existing_status = existing.get("posting_status") or JobLifecycleStatus.ACTIVE.value
         incoming_status = incoming.get("posting_status") or JobLifecycleStatus.ACTIVE.value
 
-        # Calculate content hashes
-        incoming_hash = incoming.get("content_hash") or compute_deterministic_content_hash(incoming)
-        existing_hash = existing.get("content_hash") or compute_deterministic_content_hash(existing)
+        # Compare both sides with the same function; stored hashes may predate it
+        incoming_hash = compute_deterministic_content_hash(incoming)
+        existing_hash = compute_deterministic_content_hash(existing)
         reconciled["content_hash"] = incoming_hash
 
         # 2. Check for explicit closure indication from provider
@@ -142,7 +147,7 @@ class ChangeDetector:
             return ChangeClassification.CLOSED, merged
 
         # 3. Check for Reopening
-        if existing_status == JobLifecycleStatus.CLOSED.value and incoming_status == JobLifecycleStatus.ACTIVE.value:
+        if existing_status == JobLifecycleStatus.CLOSED.value and incoming_status != JobLifecycleStatus.CLOSED.value:
             reconciled["posting_status"] = JobLifecycleStatus.REOPENED.value
             reconciled["reopened_at"] = now
             merged = {**existing, **reconciled}

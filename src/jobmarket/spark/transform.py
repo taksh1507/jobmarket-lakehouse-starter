@@ -5,7 +5,7 @@ Extracts, validates, cleans, deduplicates, and structures job postings from Bron
 import hashlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote, urlparse
 
@@ -19,7 +19,7 @@ from jobmarket.normalization.normalizer import (
     parse_iso_datetime,
 )
 from jobmarket.normalization.salary import normalize_salary
-from jobmarket.normalization.skills import extract_skills
+from jobmarket.normalization.skills import canonical_skill, extract_skill_mentions
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +79,10 @@ SKILL_CATEGORIES = {
     "Scala": "Programming Languages",
     "Java": "Programming Languages",
     "Go": "Programming Languages",
+    "R": "Programming Languages",
+    "C": "Programming Languages",
+    "React": "Frameworks",
+    "Spring": "Frameworks",
     "Golang": "Programming Languages",
     "Rust": "Programming Languages",
     "C++": "Programming Languages",
@@ -419,8 +423,11 @@ def transform_single_raw_job(
         )
 
         # Skill extraction
-        extracted = extract_skills(f"{title} {description or ''}")
-        combined_skills = sorted(list(set(raw_skills + extracted)))
+        mentions = extract_skill_mentions(f"{title}. {description or ''}")
+        # Provider tags include job categories, so keep only known skills
+        tagged = {canonical_skill(tag) for tag in raw_skills} - {None}
+        combined_skills = sorted(tagged | {m["skill"] for m in mentions})
+        preferred_skills = sorted(m["skill"] for m in mentions if m["requirement"] == "preferred")
 
         content_hash = compute_content_hash(
             title=title,
@@ -438,6 +445,7 @@ def transform_single_raw_job(
         ingestion_date = ts_collected.date()
 
         record = {
+            "preferred_skills": preferred_skills,
             "canonical_job_id": canonical_job_id,
             "source": source,
             "source_job_id": source_job_id,
@@ -479,6 +487,33 @@ def transform_single_raw_job(
             "error": str(e),
             "raw_item": raw_item
         }
+
+
+QUALITY_PASS_SCORE = 80.0
+
+
+def record_quality(record: Dict[str, Any]) -> Tuple[float, List[str]]:
+    """
+    Score one posting on fields every role should have, technical or not.
+    Skills and salary are optional, so their absence is reported, not penalised.
+    Returns (score 0-100, failed check names).
+    """
+    company = str(record.get("company_name") or "")
+    url = str(record.get("job_url") or record.get("application_url") or "")
+    low, high = record.get("salary_min"), record.get("salary_max")
+    posted = record.get("posted_at")
+    checks = {
+        "employer_identified": bool(company) and not company.endswith(" Employer"),
+        "description_present": len(str(record.get("job_description") or "").strip()) >= 30,
+        "location_or_workplace_known": bool(record.get("location"))
+        or record.get("workplace_type") not in (None, "", "UNSPECIFIED"),
+        "valid_url": url.startswith(("http://", "https://")),
+        "consistent_values": not (low is not None and high is not None and low > high)
+        and not (isinstance(posted, datetime) and posted.tzinfo
+                 and posted > datetime.now(timezone.utc) + timedelta(days=1)),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    return round(100 * (len(checks) - len(failed)) / len(checks), 2), failed
 
 
 def process_bronze_dataset(
@@ -560,7 +595,16 @@ def process_bronze_dataset(
 
     missing_sal_pct = round(missing_salaries / total_valid * 100, 2) if total_valid else 0.0
     missing_sk_pct = round(missing_skills / total_valid * 100, 2) if total_valid else 0.0
-    quality_score = round((1.0 - (missing_skills / (total_valid * 2) if total_valid else 0)) * 100, 2)
+    # None means nothing was evaluated, which is not the same as a score of zero
+    quality_score: Optional[float] = None
+    failed_checks: Dict[str, int] = {}
+    if total_valid or quarantined:
+        results = [record_quality(job) for job in deduped_postings]
+        for _, failed in results:
+            for name in failed:
+                failed_checks[name] = failed_checks.get(name, 0) + 1
+        # Quarantined items score zero, so they pull the dataset score down
+        quality_score = round(sum(score for score, _ in results) / (total_valid + len(quarantined)), 2)
 
     return {
         "raw_records_count": raw_total,
@@ -574,6 +618,7 @@ def process_bronze_dataset(
             "quality_score": quality_score,
             "missing_salary_pct": missing_sal_pct,
             "missing_skills_pct": missing_sk_pct,
-            "pass_threshold": quality_score >= 80.0
+            "failed_checks": failed_checks,
+            "pass_threshold": quality_score is not None and quality_score >= QUALITY_PASS_SCORE
         }
     }

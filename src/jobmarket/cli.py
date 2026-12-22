@@ -257,7 +257,9 @@ async def run_orchestrate(
     max_retries: int = 3,
     threshold: float = 75.0,
     max_records: Optional[int] = None,
-    run_id: Optional[str] = None
+    run_id: Optional[str] = None,
+    max_total_records: Optional[int] = None,
+    boards_path: Optional[Path] = None
 ) -> int:
     """Execute or inspect pipeline orchestration."""
     import time
@@ -297,7 +299,9 @@ async def run_orchestrate(
         timeout_seconds=timeout,
         max_retries=max_retries,
         quality_score_threshold=threshold,
-        max_records_per_source=max_records
+        max_records_per_source=max_records,
+        max_total_records=max_total_records,
+        boards_path=str(boards_path) if boards_path else None
     )
 
     orchestrator = PipelineOrchestrator(config=cfg)
@@ -309,7 +313,8 @@ async def run_orchestrate(
     print(f"  Duration:             {report.metrics.total_duration_seconds}s")
     print(f"  Valid Silver Records: {report.metrics.valid_silver_records}")
     print(f"  Duplicates Blocked:   {report.metrics.duplicate_records_prevented}")
-    print(f"  Quality Score:        {report.metrics.overall_quality_score}%")
+    score = report.metrics.overall_quality_score
+    print(f"  Quality Score:        {'not evaluated' if score is None else f'{score}%'}")
     print(f"  Gold Marts Created:   {len(report.metrics.gold_marts_created)}")
     print(f"  Checkpoint:           {report.checkpoint_path}")
     print("=" * 70)
@@ -368,6 +373,8 @@ def main():
     orch_parser.add_argument("--max-retries", type=int, default=3, help="Max retry attempts for transient errors")
     orch_parser.add_argument("--threshold", type=float, default=75.0, help="Minimum data quality score threshold")
     orch_parser.add_argument("--max-records", type=int, help="Maximum number of records to ingest per source")
+    orch_parser.add_argument("--max-total-records", type=int, help="Maximum records across all sources in one run")
+    orch_parser.add_argument("--boards", type=Path, help="Company board file (default: configs/live_boards.json)")
     orch_parser.add_argument("--sync-catalog", action="store_true", help="Synchronize Silver Iceberg and Gold tables to AWS Glue Catalog")
 
     args = parser.parse_args()
@@ -430,6 +437,8 @@ def main():
             max_retries=args.max_retries,
             threshold=args.threshold,
             max_records=getattr(args, "max_records", None),
+            max_total_records=getattr(args, "max_total_records", None),
+            boards_path=getattr(args, "boards", None),
             sync_catalog=getattr(args, "sync_catalog", False)
         ))
         sys.exit(exit_code)

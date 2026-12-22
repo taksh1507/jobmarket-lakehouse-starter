@@ -23,6 +23,7 @@ import pyarrow.parquet as pq
 from dashboard.data.loader import load_from_parquet_dir
 from dashboard.data.validator import GOLD_SCHEMAS, validate_gold_bundle
 from jobmarket.adapters.registry import registry
+from jobmarket.ingestion.collector import fetch_board
 from jobmarket.spark.pipeline import LakehouseETLPipeline
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -81,30 +82,24 @@ class LiveRefresh:
             adapter = registry.get(ats)
             collected, fetched_at = [], None
             for slug, company in boards.items():
-                tick = time.monotonic()
+                jobs, attempt, raw = await fetch_board(adapter, client, board=slug)
                 detail = {"source": f"{ats}:{slug}", "endpoint": adapter.build_url(slug), "status": "FAILED",
-                          "fetched_at": None, "http_status": None, "provider_records": 0,
-                          "processed_records": 0, "sha256": None, "error": None}
-                try:
-                    raw = await adapter.fetch_raw(client, slug)
-                    jobs = adapter.parse_jobs(raw.data)
-                    if not jobs:
-                        raise ValueError("Board returned no jobs.")
+                          "fetched_at": None, "http_status": attempt["http_status"], "provider_records": len(jobs),
+                          "processed_records": 0, "sha256": None, "error": None,
+                          "duration_seconds": attempt["duration_seconds"]}
+                if jobs:
                     bounded = [{**job, "company_name": company} for job in jobs[:cap]]
                     collected.extend(bounded)
                     fetched_at = raw.collected_at.isoformat()
-                    detail.update(status="FETCHED", fetched_at=fetched_at, http_status=raw.http_status,
-                                  provider_records=len(jobs), processed_records=len(bounded),
+                    detail.update(status="FETCHED", fetched_at=fetched_at, processed_records=len(bounded),
                                   sha256=hashlib.sha256(json.dumps(raw.data, sort_keys=True, default=str).encode()).hexdigest(),
                                   truncated=len(jobs) > len(bounded))
-                except httpx.HTTPStatusError as error:
-                    detail["http_status"] = error.response.status_code
-                    detail["error"] = f"Board returned HTTP {error.response.status_code}."
-                except httpx.RequestError:
+                elif attempt["status"] == "EMPTY":
+                    detail["error"] = "Board returned no jobs."
+                elif attempt["http_status"] and attempt["http_status"] >= 400:
+                    detail["error"] = f"Board returned HTTP {attempt['http_status']}."
+                else:
                     detail["error"] = "Board connection failed or timed out."
-                except ValueError as error:
-                    detail["error"] = str(error)
-                detail["duration_seconds"] = round(time.monotonic() - tick, 3)
                 status["sources"].append(detail)
             if collected:
                 payloads[ats] = [{"data": collected, "collection_timestamp": fetched_at}]

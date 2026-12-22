@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from jobmarket.adapters.registry import registry
 from jobmarket.config.settings import settings
+from jobmarket.ingestion.collector import PUBLIC_FEEDS, load_board_config
 from jobmarket.ingestion.engine import IngestionEngine
 from jobmarket.models.verification import VerificationStatus
 from jobmarket.orchestration.checkpoint import CheckpointManager
@@ -255,9 +256,11 @@ class PipelineOrchestrator:
         t_start = time.time()
 
         engine = IngestionEngine(storage=self.storage, timeout=self.config.timeout_seconds)
-        sources_to_run = self.config.sources or [
-            "arbeitnow", "ashby", "breezy", "greenhouse", "himalayas", "lever", "remotive", "smartrecruiters"
-        ]
+        board_config = load_board_config(self.config.boards_path)
+        boards = board_config["boards"]
+        sources_to_run = self.config.sources or [*PUBLIC_FEEDS, *boards]
+        attempts: List[Dict[str, Any]] = []
+        source_log: List[Dict[str, Any]] = []
 
         logger.info(f"Ingesting from {len(sources_to_run)} API sources...")
         raw_payloads: Dict[str, List[Dict[str, Any]]] = {}
@@ -271,26 +274,45 @@ class PipelineOrchestrator:
                 logger.warning(f"Source '{source_name}' not found in registry, skipping.")
                 continue
 
+            remaining = None
+            if self.config.max_total_records is not None:
+                remaining = self.config.max_total_records - total_raw
+                if remaining <= 0:
+                    logger.warning(f"Run record limit reached; skipping {source_name}.")
+                    continue
+            limits = [x for x in (self.config.max_records_per_source, remaining) if x is not None]
+            source_limit = min(limits) if limits else None
+
             # Exponential backoff retry loop
             source_success = False
+            outcome = {"source": source_name, "status": "FAILED", "duration_seconds": 0.0}
+            source_started = time.time()
             for attempt in range(1, self.config.max_retries + 1):
+                res = None
                 try:
                     if self.config.dry_run:
                         logger.info(f"[DRY-RUN] Simulating API collection for {source_name}")
-                        mock_count = min(5, self.config.max_records_per_source) if self.config.max_records_per_source else 5
+                        mock_count = min(5, source_limit) if source_limit else 5
                         raw_payloads[source_name] = [{"id": f"mock_{i}", "title": f"Mock Job {i}"} for i in range(mock_count)]
                         total_raw += mock_count
                         source_success = True
                         break
 
                     logger.info(f"Fetching {source_name} (Attempt {attempt}/{self.config.max_retries})...")
-                    ingest_kwargs = {}
-                    if self.config.max_records_per_source is not None:
-                        ingest_kwargs["max_records"] = self.config.max_records_per_source
+                    ingest_kwargs: Dict[str, Any] = {}
+                    if source_limit is not None:
+                        ingest_kwargs["max_records"] = source_limit
+                    if source_name in boards:
+                        ingest_kwargs.update(boards=boards[source_name],
+                                             per_board_limit=board_config["per_board_cap"])
+                    ingest_kwargs["max_pages"] = board_config["max_pages"]
                     res = await engine.ingest_source(adapter, **ingest_kwargs)
+                    attempts.extend({**a, "retry": attempt} for a in res.attempts)
+                    outcome["status"] = res.status
                     if res.status in ["SUCCESS", "PARTIAL"]:
                         successful_sources.append(source_name)
                         # Read saved payload into state for downstream processing
+                        payload: List[Any] = []
                         if res.bronze_location:
                             if res.bronze_location.startswith("s3://"):
                                 raw_data = self.storage.download_raw(res.bronze_location)
@@ -299,31 +321,26 @@ class PipelineOrchestrator:
                                     raw_data = json.load(f)
                             else:
                                 raw_data = []
-
-                            if isinstance(raw_data, dict) and "data" in raw_data:
-                                payload = raw_data["data"]
-                            elif isinstance(raw_data, list):
-                                payload = raw_data
-                            else:
-                                payload = [raw_data] if raw_data else []
-
-                            if self.config.max_records_per_source and isinstance(payload, list):
-                                payload = payload[:self.config.max_records_per_source]
-                            raw_payloads[source_name] = payload
-                        else:
-                            raw_payloads[source_name] = []
-                        total_raw += len(raw_payloads[source_name])
+                            payload = self._job_list(raw_data)
+                        if source_limit is not None:
+                            payload = payload[:source_limit]
+                        raw_payloads[source_name] = payload
+                        total_raw += len(payload)
                         source_success = True
                         break
-                    else:
-                        raise RuntimeError(f"Ingestion reported {res.status}: {res.error_message}")
+                    raise RuntimeError(f"Ingestion reported {res.status}: {res.error_message}")
 
                 except Exception as ex:
-                    rec.retry_count += 1
                     logger.warning(f"Error fetching {source_name} attempt {attempt}: {ex}")
+                    if res is not None and not res.retryable:
+                        break
+                    rec.retry_count += 1
                     if attempt < self.config.max_retries:
                         sleep_time = (self.config.backoff_factor ** attempt) + random.uniform(0.1, 0.5)
                         await asyncio.sleep(sleep_time)
+
+            outcome["duration_seconds"] = round(time.time() - source_started, 3)
+            source_log.append(outcome)
 
             if not source_success:
                 failed_sources.append(source_name)
@@ -337,8 +354,16 @@ class PipelineOrchestrator:
         rec.metadata = {
             "successful_sources": successful_sources,
             "failed_sources": failed_sources,
-            "sources_count": len(successful_sources)
+            "sources_count": len(successful_sources),
+            "attempts": attempts,
+            "source_log": source_log,
         }
+        if attempts:
+            # Append-only history that survives runs where every source fails
+            with open(self.reports_dir / "collection_attempts.jsonl", "a", encoding="utf-8") as log:
+                for entry in attempts:
+                    log.write(json.dumps({"run_id": self.config.run_id, **entry}) + "\n")
+        state["source_log"] = source_log
 
         # Store in state and checkpoint
         state["raw_payloads"] = raw_payloads
@@ -348,6 +373,17 @@ class PipelineOrchestrator:
         report.metrics.raw_records_count = total_raw
 
         self.checkpoint_manager.save_checkpoint(report, state)
+
+    @staticmethod
+    def _job_list(raw_data: Any) -> List[Any]:
+        """Job items from a stored Bronze payload, whatever the provider's shape."""
+        if isinstance(raw_data, list):
+            return raw_data
+        if isinstance(raw_data, dict):
+            for key in ("jobs", "data", "content"):
+                if isinstance(raw_data.get(key), list):
+                    return raw_data[key]
+        return [raw_data] if raw_data else []
 
     def _run_stage_bronze_storage(
         self,
@@ -446,7 +482,8 @@ class PipelineOrchestrator:
             storage_mode=self.config.storage_type,
             sync_catalog=self.config.sync_catalog,
             glue_database=getattr(settings, "glue_database", "jobmarket_lakehouse"),
-            publish_gold=False  # Gold stage publishes, after the quality gate
+            publish_gold=False,  # Gold stage publishes, after the quality gate
+            source_outcomes={o["source"]: o for o in state.get("source_log", [])}
         )
 
         res = pipeline.run_pipeline(source_data=raw_payloads if raw_payloads else None)
@@ -495,6 +532,7 @@ class PipelineOrchestrator:
         state["runs_records"] = pipeline._load_existing_records("silver_ingestion_runs")
         state["quality_records"] = pipeline._load_existing_records("silver_data_quality")
         state["silver_cdc_summary"] = res
+        state["current_quality"] = res.get("quality_records", [])
 
         self.checkpoint_manager.save_checkpoint(report, state)
 
@@ -513,20 +551,19 @@ class PipelineOrchestrator:
             rec.completed_at = datetime.now(timezone.utc)
             rec.duration_seconds = round(time.time() - t_start, 3)
             rec.status = StageStatus.SUCCESS
-            rec.metadata = {"simulated_quality_score": 100.0, "gate_passed": True}
-            report.metrics.overall_quality_score = 100.0
+            rec.metadata = {"quality_score": None, "gate_passed": True, "note": "not evaluated in dry run"}
+            report.metrics.overall_quality_score = None
             report.metrics.quality_gate_passed = True
             self.checkpoint_manager.save_checkpoint(report, state)
             return True
 
-        quality_records = state.get("quality_records", [])
-        if quality_records:
-            scores = [q.get("quality_score", 100.0) for q in quality_records]
-            avg_score = round(sum(scores) / len(scores), 2)
-        else:
-            avg_score = 100.0
+        # Gate on this run only; history must not mask a bad batch
+        quality_records = state.get("current_quality", state.get("quality_records", []))
+        scores = [q["quality_score"] for q in quality_records if q.get("quality_score") is not None]
+        avg_score = round(sum(scores) / len(scores), 2) if scores else None
 
-        gate_passed = avg_score >= self.config.quality_score_threshold
+        # No evaluation is not a pass
+        gate_passed = avg_score is not None and avg_score >= self.config.quality_score_threshold
 
         rec.completed_at = datetime.now(timezone.utc)
         rec.duration_seconds = round(time.time() - t_start, 3)

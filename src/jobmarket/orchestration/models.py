@@ -56,6 +56,7 @@ class PipelineRunConfig(BaseModel):
     backoff_factor: float = 1.5
     quality_score_threshold: float = 75.0
     max_records_per_source: Optional[int] = None
+    max_total_records: Optional[int] = None
     boards_path: Optional[str] = None
     resume_from_stage: Optional[PipelineStage] = None
 
@@ -75,7 +76,7 @@ class PipelineMetricsSummary(BaseModel):
     inserted_records_count: int = 0
     updated_records_count: int = 0
     unchanged_records_count: int = 0
-    overall_quality_score: float = 100.0
+    overall_quality_score: Optional[float] = None
     quality_gate_passed: bool = True
     execution_mode: str = "DRY_RUN"
     bronze_persistence_status: str = "PENDING"

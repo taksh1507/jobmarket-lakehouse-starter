@@ -7,6 +7,7 @@ import json
 import hashlib
 import logging
 import os
+import shutil
 import time
 import uuid
 from datetime import datetime, timezone
@@ -124,7 +125,8 @@ class LakehouseETLPipeline:
         storage_mode: str = "local",
         sync_catalog: bool = False,
         glue_database: str = "jobmarket_lakehouse",
-        publish_gold: bool = True
+        publish_gold: bool = True,
+        source_outcomes: Optional[Dict[str, Dict[str, Any]]] = None
     ):
         self.s3_bucket = s3_bucket
         self.aws_profile = aws_profile
@@ -134,6 +136,7 @@ class LakehouseETLPipeline:
         self.glue_database = glue_database
         # False lets a caller gate publication on its own quality checks
         self.publish_gold = publish_gold
+        self.source_outcomes = source_outcomes or {}
         self.silver_iceberg_dir = self.base_dir / "silver" / "iceberg"
         self.gold_dir = self.base_dir / "gold"
         self._s3_client = None
@@ -245,7 +248,7 @@ class LakehouseETLPipeline:
                 "bronze_s3_uri": f"s3://{self.s3_bucket}/bronze/source={source}/",
                 "bronze_checksum": "verified",
                 "processing_duration_seconds": duration,
-                "status": "SUCCESS"
+                "status": self.source_outcomes.get(source, {}).get("status", "SUCCESS")
             })
 
             # Record data quality metrics
@@ -262,6 +265,24 @@ class LakehouseETLPipeline:
                 "duplicate_count": res["duplicate_count"],
                 "pass_threshold": q["pass_threshold"]
             })
+
+        self._write_quarantine(all_quarantined)
+
+        # Sources that delivered nothing still count as attempts
+        for source, outcome in sorted(self.source_outcomes.items()):
+            if source not in data:
+                all_runs.append({
+                    "run_id": f"stg3_{uuid.uuid4().hex[:8]}",
+                    "source": source,
+                    "collection_timestamp": datetime.now(timezone.utc),
+                    "raw_records": 0,
+                    "valid_records": 0,
+                    "quarantined_records": 0,
+                    "bronze_s3_uri": "",
+                    "bronze_checksum": "none",
+                    "processing_duration_seconds": outcome.get("duration_seconds", 0.0),
+                    "status": outcome.get("status", "FAILED")
+                })
 
         # Load existing Silver postings to ensure incremental idempotency
         existing_postings = self._load_existing_records("silver_job_postings")
@@ -280,8 +301,17 @@ class LakehouseETLPipeline:
         closed_count = cdc_counts[ChangeClassification.CLOSED.value]
         reopened_count = cdc_counts[ChangeClassification.REOPENED.value]
 
-        # Deduplicate skills on (canonical_job_id, skill_name)
-        existing_skills = self._load_existing_records("silver_job_skills")
+        # Keep the superseded version of every job that changed
+        previous = {p["canonical_job_id"]: p for p in existing_postings if p.get("canonical_job_id")}
+        superseded_ids = reconcile_res["changed_job_ids"] & previous.keys()
+        history = self._load_existing_records("silver_job_history")
+        history += [{**previous[cid], "superseded_at": datetime.now(timezone.utc)}
+                    for cid in sorted(superseded_ids)]
+
+        # Deduplicate skills on (canonical_job_id, skill_name); a changed job
+        # takes its new skill set so dropped skills do not linger
+        existing_skills = [s for s in self._load_existing_records("silver_job_skills")
+                           if s["canonical_job_id"] not in superseded_ids]
         skills_seen: Dict[Tuple[str, str], Dict[str, Any]] = {
             (s["canonical_job_id"], s["skill_name"]): s for s in existing_skills
         }
@@ -305,6 +335,8 @@ class LakehouseETLPipeline:
         # ---------------------------------------------------------------------
         # 2. Write Apache Iceberg Silver Tables
         # ---------------------------------------------------------------------
+        # History first: if a later write fails, no previous version is lost
+        self._write_iceberg_table("silver_job_history", history, partition_field="source")
         self._write_iceberg_table("silver_job_postings", final_silver_postings, partition_field="source")
         self._write_iceberg_table("silver_job_skills", final_silver_skills, partition_field="source")
         self._write_iceberg_table("silver_ingestion_runs", final_runs, partition_field="source")
@@ -334,6 +366,7 @@ class LakehouseETLPipeline:
             "closed_records": closed_count,
             "reopened_records": reopened_count,
             "valid_records": len(all_silver_postings),
+            "quality_records": all_quality,
             "quarantined_records": len(all_quarantined),
             "duplicate_records": total_duplicates,
             "unique_silver_records": len(final_silver_postings),
@@ -353,6 +386,17 @@ class LakehouseETLPipeline:
 
         logger.info(f"Pipeline completed in {total_duration}s. Unique Silver records: {len(final_silver_postings)}")
         return summary
+
+    def _write_quarantine(self, items: List[Dict[str, Any]]) -> None:
+        """Keep rejected items and the reason, one JSON line each, per source and run."""
+        if not items:
+            return
+        target = self.base_dir / "quarantine"
+        target.mkdir(parents=True, exist_ok=True)
+        for item in items:
+            path = target / f"{item.get('source', 'unknown')}_{item.get('run_id', 'unknown')}.jsonl"
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write(json.dumps(item, default=str, ensure_ascii=False) + "\n")
 
     def _load_existing_records(self, table_name: str) -> List[Dict[str, Any]]:
         """
@@ -388,19 +432,18 @@ class LakehouseETLPipeline:
         if not records:
             return
 
-        # Clean older local parquet data files to maintain clean single snapshot state
-        for old_f in list(data_dir.glob("*.parquet")):
-            try:
-                old_f.unlink()
-            except Exception:
-                pass
+        # from_pylist takes columns from the first row only, so use every key
+        columns = dict.fromkeys(key for record in records for key in record)
+        arrow_table = pa.Table.from_pylist([{key: r.get(key) for key in columns} for r in records])
 
-        # Convert to PyArrow Table
-        arrow_table = pa.Table.from_pylist(records)
-
-        # Write Parquet with ZSTD compression
+        # Write the new snapshot completely before removing the previous one
         parquet_file = data_dir / f"{table_name}_snap_{int(time.time())}.parquet"
-        pq.write_table(arrow_table, parquet_file, compression="zstd")
+        temporary = parquet_file.with_suffix(".parquet.tmp")
+        pq.write_table(arrow_table, temporary, compression="zstd")
+        os.replace(temporary, parquet_file)
+        for old_f in data_dir.glob("*.parquet"):
+            if old_f != parquet_file:
+                old_f.unlink(missing_ok=True)
 
         # Write Iceberg v2 metadata.json
         meta_json = create_iceberg_v2_metadata(
@@ -516,6 +559,22 @@ class LakehouseETLPipeline:
                 raise
         return artifact
 
+    @staticmethod
+    def _check_gold_contracts(gold_datasets: Dict[str, List[Dict[str, Any]]]) -> None:
+        """Reject a generation with missing columns or negative measures."""
+        from dashboard.data.validator import GOLD_SCHEMAS
+        for name, records in gold_datasets.items():
+            if not isinstance(records, list):
+                raise ValueError(f"Gold dataset {name} must be a list, got {type(records)}")
+            contract = GOLD_SCHEMAS.get(name, {})
+            for record in records:
+                missing = set(contract.get("required_columns", [])) - record.keys()
+                if missing:
+                    raise ValueError(f"Gold dataset {name} is missing columns: {sorted(missing)}")
+                for column in contract.get("numeric_non_negative", []):
+                    if record.get(column) is not None and record[column] < 0:
+                        raise ValueError(f"Gold dataset {name} has a negative {column}")
+
     def _publish_all_gold_datasets(
         self,
         gold_datasets: Dict[str, List[Dict[str, Any]]],
@@ -534,23 +593,35 @@ class LakehouseETLPipeline:
             "datasets": {}
         }
 
-        # 1. Validate and serialize all datasets locally first
-        for name, records in gold_datasets.items():
-            if not isinstance(records, list):
-                raise ValueError(f"Gold dataset {name} must be a list, got {type(records)}")
-            artifact = self._write_gold_dataset(name, records) or {}
-            target_parquet = self.gold_dir / f"{name}.parquet"
-            manifest_data["datasets"][name] = {
-                **artifact,
-                "records_count": len(records),
-                "file_size_bytes": target_parquet.stat().st_size if target_parquet.exists() else 0
-            }
+        # 1. Validate every dataset before writing any of them
+        self._check_gold_contracts(gold_datasets)
 
-        # 2. Local generation manifest
+        # 2. Serialize into a staging directory so a failure keeps the last generation
+        published_dir = self.gold_dir
+        staging = published_dir / ".staging" / gen_id
+        staging.mkdir(parents=True, exist_ok=True)
+        self.gold_dir = staging
+        try:
+            for name, records in gold_datasets.items():
+                artifact = self._write_gold_dataset(name, records) or {}
+                target_parquet = staging / f"{name}.parquet"
+                manifest_data["datasets"][name] = {
+                    **artifact,
+                    "records_count": len(records),
+                    "file_size_bytes": target_parquet.stat().st_size if target_parquet.exists() else 0
+                }
+            for staged in staging.iterdir():
+                os.replace(staged, published_dir / staged.name)
+        finally:
+            self.gold_dir = published_dir
+            shutil.rmtree(published_dir / ".staging", ignore_errors=True)
+
+        # Local generation manifest is written last
         manifest_data["status"] = "COMMITTED"
         local_gen_manifest = self.gold_dir / "latest_generation.json"
-        with open(local_gen_manifest, "w", encoding="utf-8") as f:
-            json.dump(manifest_data, f, indent=2, default=str)
+        temporary = local_gen_manifest.with_suffix(".tmp")
+        temporary.write_text(json.dumps(manifest_data, indent=2, default=str), encoding="utf-8")
+        os.replace(temporary, local_gen_manifest)
 
         # 3. Cloud S3 publication manifest if enabled
         if self.storage_mode == "s3" and self.s3_bucket and self.sync_catalog:
@@ -565,6 +636,7 @@ class LakehouseETLPipeline:
                 )
                 logger.info(f"Published Gold generation manifest to S3: s3://{self.s3_bucket}/{s3_key}")
             except Exception as e:
-                logger.warning(f"Could not upload Gold generation manifest to S3: {e}")
+                logger.error(f"Could not upload Gold generation manifest to S3: {e}")
+                raise
 
         return manifest_data

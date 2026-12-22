@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from jobmarket.adapters.base import BaseAdapter
 from jobmarket.adapters.registry import registry
 from jobmarket.config.settings import settings
+from jobmarket.ingestion.collector import DEFAULT_MAX_PAGES, bounded_payload, fetch_board
 from jobmarket.models.verification import RawPayload, VerificationResult, VerificationStatus
 from jobmarket.monitoring.logger import get_logger, mask_secrets
 from jobmarket.quality.validator import DataQualityValidator
@@ -33,6 +34,8 @@ class IngestionResult(BaseModel):
     quality_score: Optional[float] = None
     quality_pass_rate: Optional[float] = None
     error_message: Optional[str] = None
+    attempts: List[Dict[str, Any]] = Field(default_factory=list)
+    retryable: bool = True
     executed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -124,114 +127,117 @@ class IngestionEngine:
         self,
         adapter: BaseAdapter,
         board_slug: Optional[str] = None,
-        max_records: Optional[int] = None
+        max_records: Optional[int] = None,
+        boards: Optional[Dict[str, str]] = None,
+        per_board_limit: Optional[int] = None,
+        max_pages: int = DEFAULT_MAX_PAGES,
     ) -> IngestionResult:
         """
-        Execute full end-to-end ingestion for a single source:
-        1. Fetch raw API payload
-        2. Apply safety record bounds (if max_records specified) before persistence
-        3. Persist bounded payload to Bronze storage with SHA-256 and metadata manifest
-        4. Parse and normalize to Silver UnifiedJobPosting records
-        5. Validate with DataQualityValidator
-        6. Persist clean Silver records
+        Collect one provider (a public feed, one board, or many company boards),
+        bounded before persistence, then write Bronze and Silver.
+
+        `boards` maps board slug to employer name. `max_records` caps the whole
+        provider and `per_board_limit` caps each board.
         """
         async with self.semaphore:
-            async with httpx.AsyncClient(
-                timeout=self.timeout,
-                follow_redirects=True,
-                headers={"User-Agent": "JobMarketLakehouse/1.0 (Live Ingestion)"}
-            ) as client:
-                t0 = time.time()
+            t0 = time.time()
+            if not boards:
                 pre_check = adapter.check_prerequisites(board_slug)
                 if pre_check is not None:
+                    reason = pre_check.notes or f"Prerequisite check failed: {pre_check.status.value}"
+                    return IngestionResult(
+                        source=adapter.name, run_id="none", status="BLOCKED", error_message=reason,
+                        retryable=False,
+                        attempts=[{"source": adapter.name, "board": board_slug,
+                                   "status": "CONFIG_REQUIRED", "error": reason,
+                                   "attempted_at": datetime.now(timezone.utc).isoformat()}],
+                    )
+
+            targets = list(boards.items()) if boards else [(board_slug, None)]
+            attempts: List[Dict[str, Any]] = []
+            raw_jobs: List[Dict[str, Any]] = []
+            first_payload: Optional[RawPayload] = None
+
+            try:
+                async with httpx.AsyncClient(
+                    timeout=self.timeout,
+                    follow_redirects=True,
+                    headers={"User-Agent": "JobMarketLakehouse/1.0 (Live Ingestion)"}
+                ) as client:
+                    for slug, company in targets:
+                        remaining = None if max_records is None else max_records - len(raw_jobs)
+                        if remaining is not None and remaining <= 0:
+                            break
+                        limits = [x for x in (remaining, per_board_limit) if x is not None]
+                        jobs, attempt, payload = await fetch_board(
+                            adapter, client, board=slug,
+                            limit=min(limits) if limits else None, max_pages=max_pages)
+                        attempts.append(attempt)
+                        if jobs and company:
+                            jobs = [{**job, "company_name": company} for job in jobs]
+                        raw_jobs.extend(jobs)
+                        first_payload = first_payload or payload
+
+                failures = [a for a in attempts if a["status"] not in ("FETCHED", "EMPTY")]
+                errors = "; ".join(f"{a['board'] or a['source']}: {a['error']}" for a in failures)[:600]
+
+                if not raw_jobs:
                     return IngestionResult(
                         source=adapter.name,
-                        run_id="none",
-                        status="BLOCKED",
-                        error_message=pre_check.notes or f"Prerequisite check failed: {pre_check.status.value}"
+                        run_id=first_payload.run_id if first_payload else "failed",
+                        status="FAILED" if failures else "EMPTY",
+                        http_status=attempts[-1].get("http_status") if attempts else None,
+                        duration_seconds=round(time.time() - t0, 3),
+                        error_message=errors or "Reachable endpoint returned 0 job postings",
+                        attempts=attempts,
+                        retryable=any(a["retryable"] for a in failures),
                     )
 
-                try:
-                    # 1. Fetch Bronze payload
-                    raw_payload = await adapter.fetch_raw(client, board_slug=board_slug)
+                data = {"jobs": raw_jobs} if boards else bounded_payload(first_payload.data, raw_jobs)
+                raw_payload = first_payload.model_copy(update={"data": data})
+                record_count = len(raw_jobs)
+                bronze_uri = self.storage.save_raw(
+                    raw_payload, record_count=record_count, duration_seconds=time.time() - t0)
 
-                    # 2. Parse job items and apply pre-write record bounding
-                    raw_jobs = adapter.parse_jobs(raw_payload.data)
-                    if max_records and isinstance(raw_jobs, list) and len(raw_jobs) > max_records:
-                        raw_jobs = raw_jobs[:max_records]
-                        if isinstance(raw_payload.data, dict) and "data" in raw_payload.data:
-                            raw_payload.data = dict(raw_payload.data)
-                            raw_payload.data["data"] = raw_jobs
-                        elif isinstance(raw_payload.data, list):
-                            raw_payload.data = raw_jobs
+                silver_records = []
+                for item in raw_jobs:
+                    try:
+                        named = item.get("company_name")
+                        silver_records.append(adapter.normalize_job(
+                            item, company_name=named if isinstance(named, str) else board_slug or adapter.name))
+                    except Exception as norm_err:
+                        logger.warning(f"[{adapter.name}] Normalization error on record: {norm_err}")
 
-                    record_count = len(raw_jobs) if isinstance(raw_jobs, list) else 0
+                dq_report = self.quality_validator.validate_dataset(
+                    silver_records, run_id=raw_payload.run_id, source=adapter.name)
+                silver_uri = self.storage.save_silver(
+                    silver_records, source=adapter.name, run_id=raw_payload.run_id)
 
-                    if record_count == 0:
-                        return IngestionResult(
-                            source=adapter.name,
-                            run_id=raw_payload.run_id,
-                            status="EMPTY",
-                            http_status=raw_payload.http_status,
-                            record_count=0,
-                            error_message="Reachable endpoint returned 0 job postings"
-                        )
+                return IngestionResult(
+                    source=adapter.name,
+                    run_id=raw_payload.run_id,
+                    status="PARTIAL" if failures else "SUCCESS",
+                    http_status=raw_payload.http_status,
+                    record_count=len(silver_records),
+                    bronze_location=bronze_uri,
+                    silver_location=silver_uri,
+                    duration_seconds=round(time.time() - t0, 3),
+                    quality_score=dq_report.quality_score,
+                    quality_pass_rate=dq_report.pass_rate,
+                    error_message=errors or None,
+                    attempts=attempts,
+                )
 
-                    # 3. Save Bronze payload (strictly bounded to max_records)
-                    duration_fetch = time.time() - t0
-                    bronze_uri = self.storage.save_raw(
-                        raw_payload,
-                        record_count=record_count,
-                        duration_seconds=duration_fetch
-                    )
-
-                    # 4. Normalize to Silver
-                    silver_records = []
-                    for item in raw_jobs:
-                        try:
-                            norm_job = adapter.normalize_job(item, company_name=board_slug or adapter.name)
-                            silver_records.append(norm_job)
-                        except Exception as norm_err:
-                            logger.warning(f"[{adapter.name}] Normalization error on record: {norm_err}")
-
-                    # 5. Quality Audit
-                    dq_report = self.quality_validator.validate_dataset(
-                        silver_records,
-                        run_id=raw_payload.run_id,
-                        source=adapter.name
-                    )
-
-                    # 6. Save Silver dataset
-                    silver_uri = self.storage.save_silver(
-                        silver_records,
-                        source=adapter.name,
-                        run_id=raw_payload.run_id
-                    )
-
-                    total_duration = time.time() - t0
-                    return IngestionResult(
-                        source=adapter.name,
-                        run_id=raw_payload.run_id,
-                        status="SUCCESS",
-                        http_status=raw_payload.http_status,
-                        record_count=len(silver_records),
-                        bronze_location=bronze_uri,
-                        silver_location=silver_uri,
-                        duration_seconds=round(total_duration, 3),
-                        quality_score=dq_report.quality_score,
-                        quality_pass_rate=dq_report.pass_rate
-                    )
-
-                except Exception as exc:
-                    duration = time.time() - t0
-                    logger.error(f"[{adapter.name}] Ingestion failed: {exc}")
-                    return IngestionResult(
-                        source=adapter.name,
-                        run_id="failed",
-                        status="FAILED",
-                        duration_seconds=round(duration, 3),
-                        error_message=str(exc)
-                    )
+            except Exception as exc:
+                logger.error(f"[{adapter.name}] Ingestion failed: {mask_secrets(str(exc))}")
+                return IngestionResult(
+                    source=adapter.name,
+                    run_id="failed",
+                    status="FAILED",
+                    duration_seconds=round(time.time() - t0, 3),
+                    error_message=mask_secrets(str(exc)),
+                    attempts=attempts,
+                )
 
     async def ingest_all_working(
         self,

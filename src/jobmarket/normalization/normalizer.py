@@ -1,12 +1,14 @@
 """Normalization utilities for raw job posting records."""
 import html
 import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Optional, Tuple, Any
 from jobmarket.models.job import EmploymentType, WorkplaceType, ExperienceLevel
 
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_SCRIPT_STYLE_RE = re.compile(r"<(script|style)\b.*?</\1\s*>", re.IGNORECASE | re.DOTALL)
 _WHITESPACE_RE = re.compile(r"\s+")
 _PUNCT_SPACING_RE = re.compile(r"\s+([.,;:!?])")
 
@@ -16,7 +18,9 @@ def clean_html_text(text: Optional[str]) -> Optional[str]:
     if not text:
         return None
     unescaped = html.unescape(text)
-    stripped = _HTML_TAG_RE.sub(" ", unescaped)
+    stripped = _HTML_TAG_RE.sub(" ", _SCRIPT_STYLE_RE.sub(" ", unescaped))
+    # Some providers double-escape; also fold full-width and compatibility characters
+    stripped = unicodedata.normalize("NFKC", html.unescape(stripped))
     cleaned = _WHITESPACE_RE.sub(" ", stripped).strip()
     cleaned = _PUNCT_SPACING_RE.sub(r"\1", cleaned)
     return cleaned if cleaned else None
