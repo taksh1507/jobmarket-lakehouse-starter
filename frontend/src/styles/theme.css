@@ -938,7 +938,7 @@ tbody tr:hover {
 }
 .quality-stats {
   display: grid;
-  grid-template-columns: 0.9fr 1fr 1.2fr 0.7fr;
+  grid-template-columns: 1fr 1.2fr 0.7fr;
   margin-bottom: 11px;
 }
 .quality-stats > div {
@@ -2343,4 +2343,25 @@ footer button {
 [data-theme="dark"] .live-provenance.attention {
   background: #302819;
   color: #efd49b;
+}
+
+.india-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  font-size: 12px;
+}
+.india-grid table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.india-grid th,
+.india-grid td {
+  text-align: left;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+.india-grid th:last-child,
+.india-grid td:last-child {
+  text-align: right;
 }

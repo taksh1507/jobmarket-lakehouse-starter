@@ -240,7 +240,7 @@ PROVIDER_CATALOG: Dict[str, ProviderMeta] = {
         display_name="Himalayas Remote Jobs API",
         category=ProviderCategory.REMOTE_PORTAL,
         documentation_url="https://himalayas.app/jobs/api",
-        endpoint_template="https://himalayas.app/jobs/api/search?limit=10",
+        endpoint_template="https://himalayas.app/jobs/api/search?country=IN&limit=10",
         auth_type=AuthType.NONE,
         requires_board_slug=False,
         pagination_supported=True,

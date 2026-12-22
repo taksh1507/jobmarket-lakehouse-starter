@@ -1,14 +1,21 @@
 {
-  "per_board_cap": 40,
+  "per_board_cap": 100,
+  "prefer_india": true,
   "greenhouse": {
     "stripe": "Stripe", "airbnb": "Airbnb", "databricks": "Databricks", "cloudflare": "Cloudflare",
     "datadog": "Datadog", "figma": "Figma", "discord": "Discord", "reddit": "Reddit",
     "coinbase": "Coinbase", "pinterest": "Pinterest", "twilio": "Twilio", "mongodb": "MongoDB",
     "gitlab": "GitLab", "robinhood": "Robinhood", "lyft": "Lyft", "dropbox": "Dropbox",
-    "asana": "Asana", "anthropic": "Anthropic", "instacart": "Instacart", "vercel": "Vercel"
+    "asana": "Asana", "anthropic": "Anthropic", "instacart": "Instacart", "vercel": "Vercel",
+    "razorpaysoftwareprivatelimited": "Razorpay", "groww": "Groww", "inmobi": "InMobi", "sigmoid": "Sigmoid",
+    "highradius": "HighRadius", "hackerrank": "HackerRank", "druva": "Druva", "observeai": "Observe.AI",
+    "okta": "Okta", "zscaler": "Zscaler", "purestorage": "Pure Storage", "rubrik": "Rubrik",
+    "netskope": "Netskope"
   },
   "lever": {
     "plaid": "Plaid", "spotify": "Spotify", "palantir": "Palantir",
-    "mistral": "Mistral AI", "outreach": "Outreach", "weave": "Weave"
+    "mistral": "Mistral AI", "outreach": "Outreach", "weave": "Weave",
+    "paytm": "Paytm", "meesho": "Meesho", "cred": "CRED", "zeta": "Zeta", "mindtickle": "Mindtickle",
+    "fampay": "FamPay"
   }
 }

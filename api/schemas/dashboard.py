@@ -20,9 +20,23 @@ class WebValidation(BaseModel):
     datasets: dict[str, DatasetSummary]
     evaluations: int
     pass_rate: Optional[float]
+    sources_passed: int = 0
+    missing_salary_pct: Optional[float] = None
+    missing_skills_pct: Optional[float] = None
     records_validated: Optional[int]
 
+class NamedCount(BaseModel):
+    name: str
+    count: int
+
+class IndiaSummary(BaseModel):
+    postings: int
+    share_pct: Optional[float]
+    cities: list[NamedCount]
+    companies: list[NamedCount]
+
 class DashboardResponse(BaseModel):
+    india: Optional[IndiaSummary] = None
     generation_id: str
     data_mode: str
     generated_at: Optional[datetime]

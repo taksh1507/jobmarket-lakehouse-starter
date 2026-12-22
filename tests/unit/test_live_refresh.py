@@ -119,3 +119,20 @@ async def test_quality_gate_blocks_publication_without_weakening_rules(tmp_path)
     assert status['state']=='BLOCKED'
     assert 'quality gate' in status['message']
     assert not (tmp_path/'current.json').exists()
+
+
+@pytest.mark.asyncio
+async def test_reliability_keeps_history_and_shows_failed_sources(tmp_path):
+    def one_feed_down(request):
+        if request.url.host=='himalayas.app':return httpx.Response(503)
+        return handler(request)
+    sources=('arbeitnow','remotive','himalayas')
+    async with httpx.AsyncClient(transport=httpx.MockTransport(one_feed_down)) as client:
+        for _ in range(2):
+            status=await LiveRefresh(tmp_path,client=client,sources=sources,boards={}).refresh()
+    assert status['state']=='LIVE', status
+    pointer=json.loads((tmp_path/'current.json').read_text())
+    datasets,_=load_from_parquet_dir(__import__('pathlib').Path(pointer['generation_path']))
+    rows={r['source']:r for r in datasets['gold_source_reliability'].to_dict('records')}
+    assert (rows['himalayas']['total_runs'],rows['himalayas']['uptime_pct'])==(2,0.0)
+    assert (rows['arbeitnow']['total_runs'],rows['arbeitnow']['uptime_pct'])==(2,100.0)

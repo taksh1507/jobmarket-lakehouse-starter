@@ -63,6 +63,24 @@ def select_bundle(mode: Optional[Literal["demo", "local"]], active: Optional[Dat
     return active
 
 
+def latest_quality(trends: pd.DataFrame, distribution: pd.DataFrame) -> dict:
+    """Latest evaluation of each source, weighted by its posting count."""
+    result = {"evaluations": 0, "sources_passed": 0, "pass_rate": None,
+              "missing_salary_pct": None, "missing_skills_pct": None}
+    if trends.empty or "source" not in trends:
+        return result
+    latest = trends.sort_values("evaluation_date", kind="stable").groupby("source").tail(1)
+    passed = int(latest.get("pass_threshold", pd.Series(dtype=bool)).eq(True).sum())
+    result.update(evaluations=len(latest), sources_passed=passed,
+                  pass_rate=round(100 * passed / len(latest), 1))
+    weights = latest["source"].map(dict(zip(distribution.get("source", []), distribution.get("total_postings", []))))
+    for column in ("missing_salary_pct", "missing_skills_pct"):
+        known = latest[column].notna() & weights.gt(0) if column in latest else None
+        if known is not None and known.any():
+            result[column] = round(float((latest[column][known] * weights[known]).sum() / weights[known].sum()), 1)
+    return result
+
+
 def build_dashboard(bundle: DataBundle, start: Optional[date], end: Optional[date], currency: str):
     if start and end and start > end:
         raise HTTPException(422, "start_date cannot be after end_date")
@@ -74,8 +92,8 @@ def build_dashboard(bundle: DataBundle, start: Optional[date], end: Optional[dat
     def rows(method, **kwargs):
         return method(bundle, limit=100, **kwargs)[0]
     quality = rows(service.get_quality_trends)
-    evaluations = len(bundle.get("gold_data_quality_trends"))
-    passed = int(bundle.get("gold_data_quality_trends").get("pass_threshold", pd.Series(dtype=bool)).eq(True).sum())
+    coverage = latest_quality(bundle.get("gold_data_quality_trends"),
+                              bundle.get("gold_source_posting_distribution"))
     freshness, age, _ = compute_freshness_status(bundle.generation_timestamp)
     # Explicitly unavailable history stays null; generation marginals must not
     # be cross-filtered by dates or dimensions absent from their contracts.
@@ -92,11 +110,11 @@ def build_dashboard(bundle: DataBundle, start: Optional[date], end: Optional[dat
         "locations": rows(service.get_locations), "workplaces": rows(service.get_work_arrangements),
         "seniority": rows(service.get_seniority), "sources": rows(service.get_source_reliability),
         "distribution": rows(service.get_source_distribution), "quality": quality,
+        "india": bundle.manifest.get("india"),
         "validation": {"is_valid": bundle.validation_report.is_valid,
                        "datasets": {name: {key: stats[key] for key in ("status", "row_count", "col_count")}
                                     for name, stats in bundle.validation_report.dataset_summaries.items()},
-                       "evaluations": evaluations,
-                       "pass_rate": round(passed / evaluations * 100, 2) if evaluations else None,
+                       **coverage,
                        "records_validated": bundle.manifest.get("records_validated")},
         "limitations": ["Dates filter daily hiring only; other cards describe the full generation.",
                         "Company growth, active-job status, salary percentiles, skill combinations, source-by-day and historical uptime are not present in these Gold contracts."]

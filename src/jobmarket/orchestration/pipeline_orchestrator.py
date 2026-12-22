@@ -306,6 +306,7 @@ class PipelineOrchestrator:
                         ingest_kwargs.update(boards=boards[source_name],
                                              per_board_limit=board_config["per_board_cap"])
                     ingest_kwargs["max_pages"] = board_config["max_pages"]
+                    ingest_kwargs["prefer_india"] = board_config["prefer_india"]
                     res = await engine.ingest_source(adapter, **ingest_kwargs)
                     attempts.extend({**a, "retry": attempt} for a in res.attempts)
                     outcome["status"] = res.status

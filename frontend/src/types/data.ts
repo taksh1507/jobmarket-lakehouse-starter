@@ -95,10 +95,19 @@ export interface DashboardData {
     share_of_market_pct: number;
   }[];
   quality: Quality[];
+  india: {
+    postings: number;
+    share_pct: number | null;
+    cities: { name: string; count: number }[];
+    companies: { name: string; count: number }[];
+  } | null;
   validation: {
     is_valid: boolean;
     evaluations: number;
     pass_rate: number | null;
+    sources_passed: number;
+    missing_salary_pct: number | null;
+    missing_skills_pct: number | null;
     records_validated: number | null;
     datasets: Record<
       string,

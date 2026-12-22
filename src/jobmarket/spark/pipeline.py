@@ -126,7 +126,8 @@ class LakehouseETLPipeline:
         sync_catalog: bool = False,
         glue_database: str = "jobmarket_lakehouse",
         publish_gold: bool = True,
-        source_outcomes: Optional[Dict[str, Dict[str, Any]]] = None
+        source_outcomes: Optional[Dict[str, Dict[str, Any]]] = None,
+        run_history: Optional[List[Dict[str, Any]]] = None
     ):
         self.s3_bucket = s3_bucket
         self.aws_profile = aws_profile
@@ -137,6 +138,7 @@ class LakehouseETLPipeline:
         # False lets a caller gate publication on its own quality checks
         self.publish_gold = publish_gold
         self.source_outcomes = source_outcomes or {}
+        self.run_history = run_history
         self.silver_iceberg_dir = self.base_dir / "silver" / "iceberg"
         self.gold_dir = self.base_dir / "gold"
         self._s3_client = None
@@ -327,6 +329,10 @@ class LakehouseETLPipeline:
         existing_runs = self._load_existing_records("silver_ingestion_runs")
         existing_run_ids = {r["run_id"] for r in existing_runs}
         final_runs = existing_runs + [r for r in all_runs if r["run_id"] not in existing_run_ids]
+
+        # A caller that keeps its own attempt log supplies the whole history
+        if self.run_history is not None:
+            final_runs = self.run_history
 
         existing_quality = self._load_existing_records("silver_data_quality")
         existing_q_runs = {q["run_id"] for q in existing_quality}

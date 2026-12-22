@@ -177,7 +177,10 @@ def normalize_salary(
     # Outlier filter on annualized numbers
     check_val = max_ann if max_ann is not None else min_ann
     if check_val is not None:
-        if check_val < MIN_PLAUSIBLE_ANNUAL_SALARY or check_val > MAX_PLAUSIBLE_ANNUAL_SALARY:
+        # Rupee figures are roughly 80 times larger than dollar ones
+        scale = 80 if currency == "INR" else 1
+        if check_val < MIN_PLAUSIBLE_ANNUAL_SALARY * scale / (8 if scale > 1 else 1) \
+                or check_val > MAX_PLAUSIBLE_ANNUAL_SALARY * scale:
             return {
                 "salary_min_original": s_min_orig,
                 "salary_max_original": s_max_orig,

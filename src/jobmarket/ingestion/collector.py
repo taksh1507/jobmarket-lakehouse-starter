@@ -8,7 +8,7 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -36,7 +36,7 @@ def load_board_config(path: Optional[Path] = None) -> Dict[str, Any]:
     if not target.exists():
         if path:
             raise ValueError(f"Board file not found: {target}")
-        return {"boards": {}, "per_board_cap": 40, "max_pages": DEFAULT_MAX_PAGES}
+        return {"boards": {}, "per_board_cap": 40, "max_pages": DEFAULT_MAX_PAGES, "prefer_india": False}
     raw = json.loads(target.read_text(encoding="utf-8"))
 
     boards: Dict[str, Dict[str, str]] = {}
@@ -53,7 +53,8 @@ def load_board_config(path: Optional[Path] = None) -> Dict[str, Any]:
     max_pages = int(raw.get("max_pages", DEFAULT_MAX_PAGES))
     if cap < 1 or max_pages < 1:
         raise ValueError("per_board_cap and max_pages must be at least 1")
-    return {"boards": boards, "per_board_cap": cap, "max_pages": max_pages}
+    return {"boards": boards, "per_board_cap": cap, "max_pages": max_pages,
+            "prefer_india": bool(raw.get("prefer_india"))}
 
 
 def classify_error(error: Exception) -> Tuple[str, Optional[int], bool]:
@@ -102,6 +103,7 @@ async def fetch_board(
     board: Optional[str] = None,
     limit: Optional[int] = None,
     max_pages: int = DEFAULT_MAX_PAGES,
+    prefer: Optional[Callable[[Dict[str, Any]], bool]] = None,
 ):
     """
     Fetch one feed or company board, never returning more than `limit` jobs.
@@ -152,6 +154,9 @@ async def fetch_board(
                        attempt["status"], attempt["error"])
 
     attempt["fetched"] = len(jobs)
+    if prefer:
+        # Stable: preferred jobs move ahead so a cap cuts the others first
+        jobs = sorted(jobs, key=lambda job: not prefer(job))
     if limit is not None and len(jobs) > limit:
         jobs = jobs[:max(limit, 0)]
         attempt["truncated"] = True

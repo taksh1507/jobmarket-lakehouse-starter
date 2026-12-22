@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from jobmarket.adapters.base import BaseAdapter
 from jobmarket.adapters.registry import registry
 from jobmarket.config.settings import settings
+from jobmarket.normalization.geo import is_india_job
 from jobmarket.ingestion.collector import DEFAULT_MAX_PAGES, bounded_payload, fetch_board
 from jobmarket.models.verification import RawPayload, VerificationResult, VerificationStatus
 from jobmarket.monitoring.logger import get_logger, mask_secrets
@@ -131,6 +132,7 @@ class IngestionEngine:
         boards: Optional[Dict[str, str]] = None,
         per_board_limit: Optional[int] = None,
         max_pages: int = DEFAULT_MAX_PAGES,
+        prefer_india: bool = False,
     ) -> IngestionResult:
         """
         Collect one provider (a public feed, one board, or many company boards),
@@ -171,7 +173,8 @@ class IngestionEngine:
                         limits = [x for x in (remaining, per_board_limit) if x is not None]
                         jobs, attempt, payload = await fetch_board(
                             adapter, client, board=slug,
-                            limit=min(limits) if limits else None, max_pages=max_pages)
+                            limit=min(limits) if limits else None, max_pages=max_pages,
+                            prefer=is_india_job if prefer_india else None)
                         attempts.append(attempt)
                         if jobs and company:
                             jobs = [{**job, "company_name": company} for job in jobs]

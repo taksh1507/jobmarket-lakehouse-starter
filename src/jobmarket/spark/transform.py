@@ -11,7 +11,8 @@ from urllib.parse import unquote, urlparse
 
 from jobmarket.adapters.personio import PersonioAdapter
 from jobmarket.config.settings import settings
-from jobmarket.normalization.currency import parse_currency
+from jobmarket.normalization.geo import is_india
+from jobmarket.normalization.currency import parse_currency, extract_pay_range
 from jobmarket.normalization.normalizer import (
     clean_html_text,
     infer_experience_level,
@@ -314,7 +315,8 @@ def transform_single_raw_job(
             title = raw_item.get("title", "")
             company = raw_item.get("companyName") or "Himalayas Employer"
             description = clean_html_text(raw_item.get("description"))
-            location = raw_item.get("location") or "Remote"
+            restrictions = raw_item.get("locationRestrictions") or []
+            location = raw_item.get("location") or ", ".join(map(str, restrictions)) or "Remote"
             workplace_type = "REMOTE"
             employment_type_raw = raw_item.get("employmentType")
             seniority_raw = raw_item.get("seniority")
@@ -335,20 +337,7 @@ def transform_single_raw_job(
             location = raw_item.get("candidate_required_location") or "Remote"
             workplace_type = "REMOTE"
             employment_type_raw = raw_item.get("job_type")
-            salary_str = raw_item.get("salary")
-            if salary_str:
-                from jobmarket.normalization.currency import parse_salary_range
-                s_min_r, s_max_r, s_curr_r = parse_salary_range(str(salary_str))
-                s_min = s_min_r
-                s_max = s_max_r
-                s_curr = s_curr_r or ("USD" if "$" in str(salary_str) else None)
-                sal_low = str(salary_str).lower()
-                if "/month" in sal_low or "month" in sal_low:
-                    s_period = "monthly"
-                elif "/year" in sal_low or "year" in sal_low or "annual" in sal_low:
-                    s_period = "annual"
-                elif "/hour" in sal_low or "/hr" in sal_low or "hourly" in sal_low:
-                    s_period = "hourly"
+            s_min, s_max, s_curr, s_period = extract_pay_range(str(raw_item.get("salary") or ""), require_cue=False)
             raw_skills = raw_item.get("tags") or []
             posted_raw = raw_item.get("publication_date")
             job_url = raw_item.get("url")
@@ -394,6 +383,10 @@ def transform_single_raw_job(
         if s_curr is None:
             s_curr = raw_item.get("currency") or raw_item.get("salary_currency")
 
+        # Many employers state pay only in the description
+        if s_min is None and s_max is None and description:
+            s_min, s_max, s_curr, s_period = extract_pay_range(description)
+
         # 2. Strict validation: Title and source_job_id cannot be blank
         source_job_id = source_job_id.strip()
         title = title.strip()
@@ -405,6 +398,9 @@ def transform_single_raw_job(
                 "error": "Missing mandatory identifier: source_job_id or job_title is blank",
                 "raw_item": raw_item
             }
+
+        if is_india(location) or str(country or "").upper() == "IN":
+            country = "IN"
 
         # 3. Canonical identifiers
         canonical_job_id = f"{source}:{source_job_id}"
@@ -419,7 +415,6 @@ def transform_single_raw_job(
             max_val=s_max,
             currency=norm_curr,
             period=s_period,
-            context_text=f"{title} {description or ''}"
         )
 
         # Skill extraction

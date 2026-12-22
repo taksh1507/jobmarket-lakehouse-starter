@@ -23,7 +23,8 @@ import pyarrow.parquet as pq
 from dashboard.data.loader import load_from_parquet_dir
 from dashboard.data.validator import GOLD_SCHEMAS, validate_gold_bundle
 from jobmarket.adapters.registry import registry
-from jobmarket.ingestion.collector import fetch_board
+from jobmarket.ingestion.collector import fetch_board, next_page_url
+from jobmarket.normalization.geo import india_summary, is_india_job
 from jobmarket.spark.pipeline import LakehouseETLPipeline
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -41,6 +42,26 @@ logger = logging.getLogger("jobmarket.live")
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+RUN_HISTORY_LIMIT = 5000
+
+
+def attempt_rows(details: list, run_id: str, at: str) -> list:
+    """One reliability row per feed or board attempted, so failures stay visible."""
+    rejected = {d["source"] for d in details if d["status"] == "EXCLUDED_QUALITY"}
+    rows = []
+    for index, detail in enumerate(d for d in details if d["status"] != "EXCLUDED_QUALITY"):
+        provider = detail["source"].split(":")[0]
+        # A board that answers with no openings was still collected successfully
+        answered = detail["status"] == "FETCHED" or detail.get("http_status") == 200 and ":" in detail["source"]
+        outcome = "EXCLUDED_QUALITY" if provider in rejected else "SUCCESS" if answered else "FAILED"
+        rows.append({"run_id": f"{run_id}_{index}", "source": provider, "collection_timestamp": at,
+                     "raw_records": detail.get("provider_records") or 0,
+                     "valid_records": 0 if provider in rejected else detail.get("processed_records") or 0,
+                     "processing_duration_seconds": detail.get("duration_seconds") or 0.0,
+                     "status": outcome})
+    return rows
 
 
 def atomic_json(path: Path, value):
@@ -82,7 +103,9 @@ class LiveRefresh:
             adapter = registry.get(ats)
             collected, fetched_at = [], None
             for slug, company in boards.items():
-                jobs, attempt, raw = await fetch_board(adapter, client, board=slug)
+                jobs, attempt, raw = await fetch_board(
+                    adapter, client, board=slug,
+                    prefer=is_india_job if self.boards.get("prefer_india") else None)
                 detail = {"source": f"{ats}:{slug}", "endpoint": adapter.build_url(slug), "status": "FAILED",
                           "fetched_at": None, "http_status": attempt["http_status"], "provider_records": len(jobs),
                           "processed_records": 0, "sha256": None, "error": None,
@@ -125,6 +148,8 @@ class LiveRefresh:
         started = now()
         generation = f"gold_live_{datetime.now(timezone.utc):%Y%m%dT%H%M%S}_{uuid.uuid4().hex[:8]}"
         previous = read_json(self.state_path)
+        history_path = self.cache / "run_history.json"
+        history = read_json(history_path) or []
         status = {"enabled": True, "state": "FETCHING", "last_attempt_at": started,
                   "last_success_at": previous.get("last_success_at"),
                   "generation_id": previous.get("generation_id"), "interval_seconds": self.interval,
@@ -155,6 +180,20 @@ class LiveRefresh:
                     atomic_json(archive / "manifest.json", {"source": source, "url": raw.request_url,
                                 "collected_at": raw.collected_at.isoformat(), "http_status": raw.http_status,
                                 "sha256": digest, "provider_records": len(jobs)})
+                    # Himalayas pages are small, so read a few more
+                    data, pages = raw.data, 1
+                    while source == "himalayas" and pages < 5:
+                        url = next_page_url(source, raw.request_url, data, pages, len(jobs))
+                        if not url:
+                            break
+                        response = await client.get(url, headers=adapter.get_headers())
+                        if response.status_code != 200:
+                            break
+                        data = response.json()
+                        page_jobs = adapter.parse_jobs(data)
+                        if not page_jobs:
+                            break
+                        jobs, pages = jobs + page_jobs, pages + 1
                     bounded = jobs[:self.max_records]
                     body = {"data" if source == "arbeitnow" else "jobs": bounded}
                     payloads[source] = [{"data": body, "collection_timestamp": raw.collected_at.isoformat()}]
@@ -187,7 +226,8 @@ class LiveRefresh:
             atomic_json(self.state_path, status)
             staging = self.cache / "generations" / generation
             pipeline = LakehouseETLPipeline(s3_bucket=None, aws_profile=None,
-                         local_base_dir=str(staging), storage_mode="local", sync_catalog=False)
+                         local_base_dir=str(staging), storage_mode="local", sync_catalog=False,
+                         run_history=history + attempt_rows(status["sources"], generation, started))
             summary = pipeline.run_pipeline(source_data=payloads)
             if summary["unique_silver_records"] < 1:
                 raise ValueError("No valid Silver records; publication rejected.")
@@ -199,6 +239,7 @@ class LiveRefresh:
                     pq.write_table(pa.Table.from_pandas(pd.DataFrame(columns=schema["required_columns"]),
                                                        preserve_index=False), parquet, compression="zstd")
             datasets, manifest = load_from_parquet_dir(staging / "gold")
+            manifest["india"] = india_summary(pipeline._load_existing_records("silver_job_postings"))
             if any(not bool(item) for item in datasets["gold_data_quality_trends"].pass_threshold.tolist()):
                 raise ValueError("A source failed the existing data quality gate; publication rejected.")
             manifest.update(generation_id=generation, expected_silver_postings=summary["unique_silver_records"],
@@ -227,6 +268,9 @@ class LiveRefresh:
         finally:
             if owned_client:
                 await client.aclose()
+            # Recorded even when nothing was published
+            rows = history + attempt_rows(status["sources"], generation, started)
+            atomic_json(history_path, rows[-RUN_HISTORY_LIMIT:])
             status["completed_at"] = now()
             retry_seconds = self.interval
             if status["sources"] and all("NETWORK_POLICY" in (source.get("error") or "") for source in status["sources"]):

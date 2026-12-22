@@ -99,6 +99,45 @@ export function Kpis({ data }: { data: DashboardData }) {
     </div>
   );
 }
+export function IndiaPanel({ data }: { data: DashboardData }) {
+  const india = data.india;
+  if (!india) return null;
+  return (
+    <Panel
+      icon={MapPin}
+      title="India Hiring"
+      subtitle={`${number(india.postings)} openings (${pct(india.share_pct)} of collected postings)`}
+    >
+      {india.postings ? (
+        <div className="india-grid">
+          {[
+            ["Top cities", india.cities],
+            ["Top employers", india.companies],
+          ].map(([heading, rows]) => (
+            <table key={heading as string}>
+              <thead>
+                <tr>
+                  <th>{heading as string}</th>
+                  <th>Openings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(rows as { name: string; count: number }[]).map((row) => (
+                  <tr key={row.name}>
+                    <td>{row.name}</td>
+                    <td>{number(row.count)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+      ) : (
+        <Empty>No India openings in this generation.</Empty>
+      )}
+    </Panel>
+  );
+}
 export function CompaniesPanel({ data }: { data: DashboardData }) {
   const [ascending, setAscending] = useState(false);
   const navigate = useNavigate();
@@ -280,7 +319,10 @@ export function QualityPanel({
   data: DashboardData;
   monitoring?: Monitoring;
 }) {
-  const q = data.quality[0];
+  const v = data.validation;
+  const passed = v.evaluations
+    ? `${v.sources_passed} of ${v.evaluations}`
+    : "N/A";
   return (
     <Panel
       icon={Database}
@@ -288,7 +330,7 @@ export function QualityPanel({
       subtitle="Data validation and quality checks"
       action={
         <Badge tone={data.validation.pass_rate === null ? "amber" : "green"}>
-          Pass Rate: {pct(data.validation.pass_rate)}
+          Sources passing: {passed}
         </Badge>
       }
     >
@@ -304,12 +346,8 @@ export function QualityPanel({
       </div>
       <div className="quality-stats">
         <div>
-          <b>{pct(data.validation.pass_rate)}</b>
-          <span>Pass Rate</span>
-        </div>
-        <div>
-          <b>{number(data.validation.evaluations)}</b>
-          <span>Evaluations</span>
+          <b>{passed}</b>
+          <span>Sources Passing</span>
         </div>
         <div>
           <b>{number(data.validation.records_validated)}</b>
@@ -324,15 +362,15 @@ export function QualityPanel({
           <span>Ops Alerts</span>
         </div>
       </div>
-      {q ? (
+      {v.evaluations ? (
         <div className="warnings">
           <div>
             <TriangleAlert size={13} />
-            <b>{pct(q.missing_salary_pct)}</b>Missing salary information
+            <b>{pct(v.missing_salary_pct)}</b>Postings without salary
           </div>
           <div>
             <TriangleAlert size={13} />
-            <b>{pct(q.missing_skills_pct)}</b>Missing skill information
+            <b>{pct(v.missing_skills_pct)}</b>Postings without a recognised skill
           </div>
         </div>
       ) : (
@@ -420,6 +458,7 @@ export default function Overview({
   return (
     <>
       <Kpis data={data} />
+      <IndiaPanel data={data} />
       <div className="analytics-row row-one">
         <Panel
           icon={TrendingUp}

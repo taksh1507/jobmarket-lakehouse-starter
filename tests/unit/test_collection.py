@@ -34,8 +34,9 @@ def greenhouse(request):
 
 def test_repository_board_file_has_the_configured_boards():
     config = load_board_config()
-    assert len(config["boards"]["greenhouse"]) == 20
-    assert len(config["boards"]["lever"]) == 6
+    assert len(config["boards"]["greenhouse"]) == 33
+    assert len(config["boards"]["lever"]) == 12
+    assert config["prefer_india"]
 
 
 def test_unsafe_board_slug_is_rejected(tmp_path):
