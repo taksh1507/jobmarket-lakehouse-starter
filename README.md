@@ -11,6 +11,15 @@
 
 **JobMarket Lakehouse** is an automated cloud data platform that collects job postings from heterogeneous recruitment APIs, standardizes data models into a unified schema, validates quality with rigorous data governance rules, and manages Bronze, Silver, and Gold lakehouse tables powered by **Apache Iceberg**, **AWS S3**, **AWS Glue**, and **Amazon Athena**.
 
+## Live Dashboard
+
+| Site | Link | Data updates |
+|---|---|---|
+| GitHub Pages (static copy) | https://taksh1507.github.io/jobmarket-lakehouse-starter/ | Rebuilt every 6 hours by GitHub Actions |
+| AWS EC2 (live API) | http://18.212.149.88/ | Refreshed every 6 hours on the server |
+
+The EC2 address is plain HTTP and may change or go offline if the instance is stopped.
+
 > 📖 **Canonical Engineering Reference:** See the comprehensive [Project Master Summary](docs/PROJECT_MASTER_SUMMARY.md) for full architecture, data contracts, historical stages, cloud baselines, and production readiness.
 
 ---
