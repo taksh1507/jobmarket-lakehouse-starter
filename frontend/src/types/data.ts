@@ -95,6 +95,7 @@ export interface DashboardData {
     share_of_market_pct: number;
   }[];
   quality: Quality[];
+  countries: { id: string; count: number }[] | null;
   india: {
     postings: number;
     share_pct: number | null;

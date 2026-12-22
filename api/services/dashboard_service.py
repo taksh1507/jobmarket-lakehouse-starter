@@ -111,6 +111,7 @@ def build_dashboard(bundle: DataBundle, start: Optional[date], end: Optional[dat
         "seniority": rows(service.get_seniority), "sources": rows(service.get_source_reliability),
         "distribution": rows(service.get_source_distribution), "quality": quality,
         "india": bundle.manifest.get("india"),
+        "countries": bundle.manifest.get("countries"),
         "validation": {"is_valid": bundle.validation_report.is_valid,
                        "datasets": {name: {key: stats[key] for key in ("status", "row_count", "col_count")}
                                     for name, stats in bundle.validation_report.dataset_summaries.items()},

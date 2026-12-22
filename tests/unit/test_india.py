@@ -5,7 +5,7 @@ import pytest
 from jobmarket.adapters.registry import registry
 from jobmarket.ingestion.collector import fetch_board
 from jobmarket.normalization.currency import extract_pay_range
-from jobmarket.normalization.geo import india_summary, is_india, is_india_job
+from jobmarket.normalization.geo import country_counts, india_summary, is_india, is_india_job, place_label
 from jobmarket.spark.transform import transform_single_raw_job
 
 
@@ -44,3 +44,15 @@ def test_record_gets_country_salary_and_summary():
     assert (record["country"], record["salary_max"]) == ("IN", 4000000)
     summary = india_summary([record, {"country": None}])
     assert summary["postings"] == 1 and summary["share_pct"] == 50.0
+
+
+@pytest.mark.parametrize("location", ["Bengaluru", "Bangalore, India", "Bangalore, IND", "Bengaluru, Karnataka, India"])
+def test_city_spellings_merge(location):
+    assert place_label(location) == "Bengaluru, India"
+
+
+def test_mixed_places_stay_and_count_in_each_country():
+    mixed = "Bengaluru; San Francisco, CA"
+    assert place_label(mixed) == mixed
+    assert country_counts([{"location": mixed}, {"location": "Pune"}]) == [
+        {"id": "356", "count": 2}, {"id": "840", "count": 1}]

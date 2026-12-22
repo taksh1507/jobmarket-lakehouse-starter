@@ -35,7 +35,12 @@ class IndiaSummary(BaseModel):
     cities: list[NamedCount]
     companies: list[NamedCount]
 
+class CountryCount(BaseModel):
+    id: str
+    count: int
+
 class DashboardResponse(BaseModel):
+    countries: Optional[list[CountryCount]] = None
     india: Optional[IndiaSummary] = None
     generation_id: str
     data_mode: str

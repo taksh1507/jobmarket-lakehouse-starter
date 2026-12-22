@@ -282,7 +282,7 @@ export function SourcesPanel({ data }: { data: DashboardData }) {
             </tr>
           </thead>
           <tbody>
-            {data.sources.slice(0, 4).map((r) => (
+            {data.sources.map((r) => (
               <tr key={r.source}>
                 <td>{r.source}</td>
                 <td>{r.total_runs} runs</td>
@@ -515,7 +515,7 @@ export default function Overview({
           title="Geographic Distribution"
           subtitle="Share of all postings · worldwide"
         >
-          <GeoChart rows={data.locations} />
+          <GeoChart rows={data.locations} countries={data.countries} />
         </Panel>
       </div>
       <div className="analytics-row row-three">

@@ -24,7 +24,7 @@ from dashboard.data.loader import load_from_parquet_dir
 from dashboard.data.validator import GOLD_SCHEMAS, validate_gold_bundle
 from jobmarket.adapters.registry import registry
 from jobmarket.ingestion.collector import fetch_board, next_page_url
-from jobmarket.normalization.geo import india_summary, is_india_job
+from jobmarket.normalization.geo import country_counts, india_summary, is_india_job
 from jobmarket.spark.pipeline import LakehouseETLPipeline
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -239,7 +239,9 @@ class LiveRefresh:
                     pq.write_table(pa.Table.from_pandas(pd.DataFrame(columns=schema["required_columns"]),
                                                        preserve_index=False), parquet, compression="zstd")
             datasets, manifest = load_from_parquet_dir(staging / "gold")
-            manifest["india"] = india_summary(pipeline._load_existing_records("silver_job_postings"))
+            postings = pipeline._load_existing_records("silver_job_postings")
+            manifest["india"] = india_summary(postings)
+            manifest["countries"] = country_counts(postings)
             if any(not bool(item) for item in datasets["gold_data_quality_trends"].pass_threshold.tolist()):
                 raise ValueError("A source failed the existing data quality gate; publication rejected.")
             manifest.update(generation_id=generation, expected_silver_postings=summary["unique_silver_records"],

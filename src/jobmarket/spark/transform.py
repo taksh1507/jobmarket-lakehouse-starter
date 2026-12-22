@@ -234,6 +234,7 @@ def transform_single_raw_job(
             location = loc_dict.get("name") if isinstance(loc_dict, dict) else str(loc_dict or "")
             job_url = raw_item.get("absolute_url")
             app_url = job_url
+            posted_raw = raw_item.get("first_published")
             updated_raw = raw_item.get("updated_at")
             if raw_item.get("status"):
                 posting_status = "ACTIVE" if str(raw_item.get("status")).lower() == "active" else "CLOSED"

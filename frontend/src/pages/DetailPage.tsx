@@ -514,7 +514,14 @@ export default function DetailPage({
             subtitle="Scope changes location views; unrecognized records stay unlocated"
             icon={MapPin}
           >
-            <GeoChart rows={scopedLocations} />
+            <GeoChart
+              rows={scopedLocations}
+              countries={
+                scopedLocations.length === data.locations.length
+                  ? data.countries
+                  : null
+              }
+            />
             <DataTable
               rows={scopedLocations as unknown as Row[]}
               columns={columns("locations", currency)}

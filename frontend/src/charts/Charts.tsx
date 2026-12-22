@@ -244,6 +244,8 @@ const path = geoPath(projection);
 // Explicit, conservative mapping of supported location labels. Unrecognized
 // locations are never guessed; worldwide/undisclosed records stay unlocated.
 function countryId(location: string) {
+  if (/India\b|Bengaluru|Bangalore|Hyderabad|Pune|Mumbai|Gurugram|Noida/.test(location))
+    return "356";
   if (/Germany/.test(location)) return "276";
   if (/UK/.test(location)) return "826";
   if (/Netherlands/.test(location)) return "528";
@@ -251,13 +253,22 @@ function countryId(location: string) {
   if (/US\b|, CA\b|, NY\b|, TX\b/.test(location)) return "840";
   return null;
 }
-export function GeoChart({ rows }: { rows: Location[] }) {
+export function GeoChart({
+  rows,
+  countries: counted,
+}: {
+  rows: Location[];
+  // Counted from every posting; rows only hold the most common locations
+  countries?: { id: string; count: number }[] | null;
+}) {
   const [hover, setHover] = useState("");
   const totals = new Map<string, number>();
-  for (const r of rows) {
-    const id = countryId(r.location);
-    if (id) totals.set(id, (totals.get(id) || 0) + r.job_count);
-  }
+  if (counted) for (const c of counted) totals.set(c.id, c.count);
+  else
+    for (const r of rows) {
+      const id = countryId(r.location);
+      if (id) totals.set(id, (totals.get(id) || 0) + r.job_count);
+    }
   const max = Math.max(...totals.values(), 1);
   return (
     <div className="geo-chart">

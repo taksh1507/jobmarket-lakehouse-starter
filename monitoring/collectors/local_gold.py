@@ -46,9 +46,12 @@ class GoldCollector:
                 generation_id = curr_info.get("current_generation_id")
                 gen_path_str = curr_info.get("generation_path")
                 if gen_path_str:
-                    candidate = Path(gen_path_str) / "generation_manifest.json"
-                    if candidate.exists():
-                        manifest_path = candidate
+                    # S3 sync and the live refresh name the manifest differently
+                    for name in ("generation_manifest.json", "latest_generation.json"):
+                        candidate = Path(gen_path_str) / name
+                        if candidate.exists():
+                            manifest_path = candidate
+                            break
             except Exception as e:
                 observations.append(
                     MonitoringObservation(

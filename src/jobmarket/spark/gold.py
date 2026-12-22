@@ -7,6 +7,7 @@ import logging
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
+from jobmarket.normalization.geo import place_label
 
 logger = logging.getLogger(__name__)
 
@@ -128,7 +129,7 @@ def compute_gold_skill_demand(silver_records: List[Dict[str, Any]]) -> List[Dict
 def compute_gold_location_distribution(silver_records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Gold Metric 6: Geographic distribution of postings."""
     total = len(silver_records)
-    loc_counts = Counter(j.get("location") or "Unspecified" for j in silver_records)
+    loc_counts = Counter(place_label(j.get("location") or "Unspecified") for j in silver_records)
 
     result = []
     for loc, count in loc_counts.most_common(25):

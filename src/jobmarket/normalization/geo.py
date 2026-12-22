@@ -45,3 +45,47 @@ def india_summary(records: List[Dict[str, Any]], top: int = 8) -> Dict[str, Any]
         "cities": [{"name": name, "count": count} for name, count in cities.most_common(top)],
         "companies": [{"name": name, "count": count} for name, count in companies.most_common(top)],
     }
+
+
+# ISO numeric id (as used by the dashboard map) -> pattern. Unrecognized places are never guessed.
+_COUNTRIES = {
+    "840": (r"\bUSA?\b|United States|, (?:CA|NY|TX|WA|MA|IL|CO)\b|New York|San Francisco|Seattle", 0),
+    "826": (r"\bUK\b|United Kingdom|\bLondon\b", 0),
+    "276": (r"Germany|Deutschland|\bBerlin\b|\bMunich\b", 0),
+    "250": (r"\bFrance\b|\bParis\b", 0),
+    "124": (r"\bCanada\b|\bToronto\b|\bVancouver\b", 0),
+    "392": (r"\bJapan\b|\bTokyo\b", 0),
+    "528": (r"Netherlands|\bAmsterdam\b", 0),
+    "372": (r"\bIreland\b|\bDublin\b", 0),
+    "036": (r"\bAustralia\b|\bSydney\b|\bMelbourne\b", 0),
+    "076": (r"\bBrazil\b|\bBrasil\b|S[aã]o Paulo", 0),
+    "484": (r"\bMexico\b", 0),
+    "724": (r"\bSpain\b|\bMadrid\b|\bBarcelona\b", 0),
+    "616": (r"\bPoland\b|\bWarsaw\b", 0),
+}
+_COUNTRY_RES = [(code, re.compile(pattern, flags)) for code, (pattern, flags) in _COUNTRIES.items()]
+# Words that may surround a city without naming another place
+_CITY_QUALIFIERS = re.compile(
+    r"\b(?:india|ind|in|karnataka|telangana|maharashtra|haryana|uttar pradesh|tamil nadu|west bengal|"
+    r"gujarat|rajasthan|kerala)\b|[\s,()/-]+", re.IGNORECASE)
+
+
+def place_label(location: str) -> str:
+    """One name for the spellings of a single Indian city, e.g. 'Bangalore, IND'."""
+    for pattern, name in _CITY_RES:
+        rest = pattern.sub("", location)
+        if rest != location and not _CITY_QUALIFIERS.sub("", rest):
+            return f"{name}, India"
+    return location
+
+
+def country_counts(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Postings per country across all records; one naming several counts in each."""
+    counts: Counter = Counter()
+    for record in records:
+        location = record.get("location") or ""
+        found = {code for code, pattern in _COUNTRY_RES if pattern.search(location)}
+        if record.get("country") == "IN" or is_india(location):
+            found.add("356")
+        counts.update(found)
+    return [{"id": code, "count": count} for code, count in counts.most_common()]
