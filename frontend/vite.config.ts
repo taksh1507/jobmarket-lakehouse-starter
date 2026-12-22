@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
+    // GitHub Pages serves a project site under /<repository>/
+    base: process.env.BASE_PATH ? `${process.env.BASE_PATH.replace(/\/$/, "")}/` : "/",
     plugins: [react()],
     server: {
       port: 5173,

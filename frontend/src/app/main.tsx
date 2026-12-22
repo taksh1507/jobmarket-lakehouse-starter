@@ -246,7 +246,7 @@ function App() {
           to="/overview"
           onClick={() => setDrawer(false)}
         >
-          <img src="/logo.svg" alt="" />
+          <img src={import.meta.env.BASE_URL + "logo.svg"} alt="" />
           <span>
             JobMarket
             <br />
@@ -733,7 +733,7 @@ createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <QueryClientProvider client={client}>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <App />
         </BrowserRouter>
       </QueryClientProvider>

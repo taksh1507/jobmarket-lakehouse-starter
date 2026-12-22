@@ -1,3 +1,4 @@
+import { staticRequest, StaticError } from "./staticApi";
 const base = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 export class ApiError extends Error {
   constructor(
@@ -11,6 +12,12 @@ export async function request<T>(
   path: string,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (import.meta.env.VITE_STATIC === "true")
+    return staticRequest<T>(path, signal).catch((error) => {
+      if (error instanceof StaticError)
+        throw new ApiError(error.status, error.message);
+      throw error;
+    });
   const timeout = AbortSignal.timeout(
     Number(import.meta.env.VITE_API_TIMEOUT_MS || 15000),
   );
